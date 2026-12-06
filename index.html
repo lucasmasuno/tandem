@@ -114,7 +114,27 @@ body.lock{overflow:hidden}
 .sheet .compose textarea{min-height:44px}
 .att{width:36px;padding:0;font-size:18px;line-height:1}
 .imgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.imgs img{width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid var(--edge);background:var(--glass2);cursor:zoom-in}
-.imgs img.big{width:100%;height:auto;max-height:70svh;object-fit:contain;cursor:zoom-out}
+/* visuals: a fixed-height strip that scrolls sideways, so any number or shape of images never changes the layout */
+.vis{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -2px 10px;padding:2px;scrollbar-width:none}.vis::-webkit-scrollbar{display:none}
+.vis button{flex:none;position:relative;width:104px;height:78px;padding:0;border-radius:12px;border:1px solid var(--edge);background:var(--glass2);overflow:hidden;cursor:zoom-in;scroll-snap-align:start}
+.vis img,.othumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.vis img:not([src]),.othumb img:not([src]){visibility:hidden}
+.vis em{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 4px;background:linear-gradient(transparent,rgba(0,0,0,.6));font:500 10px/1.2 var(--f);font-style:normal;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.vis .n{position:absolute;top:4px;right:4px;font:600 10px/16px var(--f);padding:0 5px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff}
+.opt.hasimg{display:flex;gap:10px;align-items:flex-start}.opt.hasimg>div{flex:1;min-width:0}
+.othumb{flex:none;width:52px;height:52px;border-radius:9px;overflow:hidden;border:1px solid var(--edge);background:var(--glass);cursor:zoom-in}
+/* full-screen viewer */
+.lb{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;background:rgba(0,0,0,.97);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;touch-action:pan-x pan-y pinch-zoom}
+.lb.show{display:flex}
+.lb .top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 8px}
+.lb .top span{flex:1;font-size:13px;color:rgba(255,255,255,.7)}
+.lb .top button,.lb .nav{height:36px;min-width:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;font:500 15px var(--f);cursor:pointer}
+.lb .stage{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch}
+.lb .stage img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;display:block}
+.lb.zoom .stage{align-items:flex-start;justify-content:flex-start}.lb.zoom .stage img{max-width:none;max-height:none;width:220%;flex:none;cursor:zoom-out}
+.lb .cap{padding:8px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.35}
+.lb .cap p{flex:1;margin:0;text-align:center}
+.lb .nav:disabled{opacity:.25}
 .answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
@@ -143,6 +163,7 @@ body.lock{overflow:hidden}
 <div class="sheet-back" id="back"><div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-label="Task">
   <div class="stop"><span class="grab"></span><button class="btn ghost lq" id="sTop">Done</button></div>
   <input class="title" id="sTitle" maxlength="200" aria-label="Title">
+  <div id="sVis"></div>
   <div id="sAsk"></div>
   <div class="lab">Status</div><div class="pills" id="sStatus"></div>
   <div class="lab">Who</div><div class="pills" id="sOwner"></div>
@@ -154,6 +175,7 @@ body.lock{overflow:hidden}
   <div class="acts"><button class="btn red lq" id="sDel">Delete</button><button class="btn ghost lq" id="sClose">Done</button></div>
 </div></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Image"><div class="top"><span id="lbN"></span><button id="lbX" aria-label="Close">Close</button></div><div class="stage" id="lbStage"><img id="lbImg" alt=""></div><div class="cap"><button class="nav" id="lbP" aria-label="Previous">‹</button><p id="lbC"></p><button class="nav" id="lbF" aria-label="Next">›</button></div></div>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -172,6 +194,8 @@ try{board=localStorage.getItem('tasks.board')||'personal'}catch(e){}
 
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)}
 const who=n=>n.by==='me'?['You','me']:['Assistant',''];
+const visOf=t=>(Array.isArray(t.visuals)?t.visuals:[]).filter(v=>v&&v.path).slice(0,12);
+const vis=(t,grp)=>{const v=visOf(t);return v.length?`<div class="vis">${v.map((x,i)=>`<button data-view="${esc(grp)}" data-i="${i}" data-cap="${esc(x.caption||'')}" data-p="${esc(x.path)}" aria-label="Open image ${i+1} of ${v.length}${x.caption?': '+esc(x.caption):''}"><img data-src="${esc(x.path)}" alt="">${x.caption?`<em>${esc(x.caption)}</em>`:''}${i===0&&v.length>1?`<span class="n">${v.length}</span>`:''}</button>`).join('')}</div>`:''};
 const imgs=n=>Array.isArray(n.images)&&n.images.length?`<span class="imgs">${n.images.map(p=>`<img data-src="${esc(p)}" alt="Image">`).join('')}</span>`:'';
 const state=n=>n.by==='me'?(n.state==='queued'?' · waiting':' · answered'):'';
 const ofBoard=t=>(t.board||'personal')===board;
@@ -190,7 +214,7 @@ function render(){
   document.querySelectorAll('#seg button').forEach(b=>{const n=tasks.filter(t=>open(t)&&(t.board||'personal')===b.dataset.b).length;
     b.innerHTML=(BN[b.dataset.b]||b.dataset.b)+(n?` <span class="badge">${n}</span>`:'')});
   const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
-  $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(loadImgs,0);
+  $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(()=>loadImgs(),0);
   // groups
   const list=tasks.filter(ofBoard);
   $('#groups').innerHTML=STATUS.map(([k,name,c])=>{
@@ -211,12 +235,13 @@ function askBlock(t,withTitle){
   const a=askOf(t);if(!a)return'';
   if(t.decision)return`<div class="answered">You answered: <b>${esc(t.decision)}</b></div>`;
   const sel=picks[t.id]||[];
-  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}<div class="q">${esc(a.q)}</div><div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label);
-    return`<button class="opt lq ${i===0&&a.options.length>1?'rec':''} ${on?'on':''}" data-opt="${esc(o.label)}" data-task="${esc(t.id)}" ${a.multi?`aria-pressed="${on}"`:''}><b>${esc(o.label)}${i===0&&a.options.length>1?'<i>Recommended</i>':''}${a.multi?'<span class="ck"></span>':''}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}</button>`}).join('')}</div>
+  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}<div class="q">${esc(a.q)}</div>${withTitle?vis(t,'t:'+t.id):''}<div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label),im=o.image&&String(o.image);
+    const body=`<b>${esc(o.label)}${i===0&&a.options.length>1?'<i>Recommended</i>':''}${a.multi?'<span class="ck"></span>':''}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}`;
+    return`<button class="opt lq ${i===0&&a.options.length>1?'rec':''} ${on?'on':''} ${im?'hasimg':''}" data-opt="${esc(o.label)}" data-task="${esc(t.id)}" ${a.multi?`aria-pressed="${on}"`:''}>${im?`<div>${body}</div><span class="othumb" role="button" aria-label="Open picture for ${esc(o.label)}" data-view="o:${esc(t.id)}" data-i="${i}" data-cap="${esc(o.label)}" data-p="${esc(im)}"><img data-src="${esc(im)}" alt=""></span>`:body}</button>`}).join('')}</div>
   <div class="other"><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
 function row(t){
   const qn=notes.filter(n=>n.taskId===t.id&&n.by==='me'&&n.state==='queued').length;
-  const chips=[askOf(t)&&!t.decision&&t.status!=='done'?'<span class="chip q">Needs your answer</span>':'',t.owner==='me'&&t.status!=='waiting'?'<span class="chip">You</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.pri===3?'<span class="chip">Someday</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
+  const chips=[askOf(t)&&!t.decision&&t.status!=='done'?'<span class="chip q">Needs your answer</span>':'',t.owner==='me'&&t.status!=='waiting'?'<span class="chip">You</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.pri===3?'<span class="chip">Someday</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',visOf(t).length?`<span class="chip">${visOf(t).length} picture${visOf(t).length>1?'s':''}</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
   return `<div class="row lq ${t.status==='done'?'isdone':''}" data-id="${esc(t.id)}"><button class="tick ${t.status==='done'?'on':''}" data-tick="${esc(t.id)}" aria-label="${t.status==='done'?'Mark not done':'Mark done'}"></button><div class="tx"><div class="ti">${esc(t.title)}</div>${chips?`<div class="chips">${chips}</div>`:''}</div></div>`;
 }
 
@@ -267,8 +292,9 @@ function addNote(text,taskId,images){const id=nid('n');change('note',d=>{d.notes
 // images: shrunk on the phone, stored in the private repo under uploads/, shown through the API with the user's token
 const RAW=p=>`https://api.github.com/repos/${CFG.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
 const imgCache={};
-async function loadImgs(root){for(const im of (root||document).querySelectorAll('img[data-src]:not([src])')){const p=im.dataset.src;
-  try{if(!imgCache[p]){const at=await token();const r=await fetch(RAW(p)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)continue;imgCache[p]=URL.createObjectURL(await r.blob())}im.src=imgCache[p]}catch(e){}}}
+function imgUrl(p){return imgCache[p]||(imgCache[p]=(async()=>{const at=await token();const r=await fetch(RAW(p)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)throw new Error(r.status);
+  let b=await r.blob();if(/\.svg$/i.test(p))b=new Blob([await b.text()],{type:'image/svg+xml'});return URL.createObjectURL(b)})().catch(e=>{delete imgCache[p];throw e}))}
+function loadImgs(root){for(const im of (root||document).querySelectorAll('img[data-src]:not([src])'))imgUrl(im.dataset.src).then(u=>{im.src=u}).catch(()=>{})}
 function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=no;im.src=u})}
 let attachFor=null;
 async function upload(files){const at=await token();if(!at)return showSignin();const paths=[];toast('Uploading '+files.length+' image'+(files.length>1?'s':'')+'…');
@@ -292,12 +318,13 @@ function fillSheet(){
   const t=tasks.find(x=>x.id===openId);if(!t)return closeSheet();
   if(document.activeElement!==$('#sTitle'))$('#sTitle').value=t.title||'';
   if(document.activeElement!==$('#sNotes'))$('#sNotes').value=t.notes||'';
+  $('#sVis').innerHTML=vis(t,'t:'+t.id);
   if(!$('#sAsk').contains(document.activeElement))$('#sAsk').innerHTML=askOf(t)?`<div class="ask">${askBlock(t,false)}</div>`:'';
   pills($('#sStatus'),STATUS.map(([k,n])=>[k,n]),t.status||'todo','status');
   pills($('#sOwner'),OWNERS,isAi(t.owner)?'ai':t.owner||'','owner');
   pills($('#sPri'),PRI,t.pri||2,'pri');
   const ns=notes.filter(n=>n.taskId===t.id).sort((a,b)=>(a.createdAt<b.createdAt?-1:1));
-  $('#sQlist').innerHTML=ns.map(n=>`<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${ago(n.createdAt)}${state(n)}</span></span></li>`).join('');setTimeout(()=>loadImgs($('#sQlist')),0);
+  $('#sQlist').innerHTML=ns.map(n=>`<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${ago(n.createdAt)}${state(n)}</span></span></li>`).join('');setTimeout(()=>loadImgs($('#sheet')),0);
 }
 function commitSheet(){const t=tasks.find(x=>x.id===openId);if(!t)return;const title=$('#sTitle').value.trim(),n=$('#sNotes').value;const p={};if(title&&title!==t.title)p.title=title;if(n!==(t.notes||''))p.notes=n;if(Object.keys(p).length)save(t.id,p)}
 function openSheet(id){openId=id;$('#back').classList.add('show');document.body.classList.add('lock');fillSheet()}
@@ -335,7 +362,24 @@ document.addEventListener('pointerdown',e=>{const el=pressEl(e);if(!el||el.disab
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.other){const v=e.target.value.trim();if(v)decide(e.target.dataset.other,v)}});
 document.addEventListener('input',e=>{if(e.target.matches('.compose textarea')){e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight+2,160)+'px'}});
 $('#file').addEventListener('change',e=>{const fs=[...e.target.files].slice(0,4);if(fs.length)upload(fs)});
-document.addEventListener('click',e=>{if(e.target.matches('.imgs img'))e.target.classList.toggle('big')});
+// viewer: thumbnails stay small in the layout; tap opens the picture full screen (tap it to zoom, swipe or ‹ › for the next)
+let lbList=[],lbI=0;
+function lbShow(i){lbI=(i+lbList.length)%lbList.length;const x=lbList[lbI];$('#lb').classList.remove('zoom');$('#lbImg').removeAttribute('src');
+  imgUrl(x.p).then(u=>{if(lbList[lbI]===x)$('#lbImg').src=u}).catch(()=>{$('#lbC').textContent='Could not load this picture'});
+  $('#lbC').textContent=x.cap||'';$('#lbN').textContent=lbList.length>1?`${lbI+1} of ${lbList.length}`:'';$('#lbP').disabled=$('#lbF').disabled=lbList.length<2}
+function lbOpen(el){const box=el.closest('.vis,.opts,.imgs')||el.parentNode;
+  const els=el.dataset.view?[...box.querySelectorAll(`[data-view="${CSS.escape(el.dataset.view)}"]`)]:[...box.querySelectorAll('img')];
+  lbList=els.map(x=>x.dataset.view?{p:x.dataset.p,cap:x.dataset.cap}:{p:x.dataset.src,cap:''});
+  $('#lb').classList.add('show');document.body.classList.add('lock');lbShow(Math.max(0,els.indexOf(el)))}
+function lbClose(){$('#lb').classList.remove('show');if(!openId)document.body.classList.remove('lock')}
+document.addEventListener('click',e=>{const v=e.target.closest('[data-view],.imgs img');if(!v)return;e.stopPropagation();e.preventDefault();lbOpen(v)},true);
+$('#lbX').onclick=lbClose;$('#lbP').onclick=()=>lbShow(lbI-1);$('#lbF').onclick=()=>lbShow(lbI+1);
+$('#lbImg').onclick=e=>{e.stopPropagation();$('#lb').classList.toggle('zoom')};
+$('#lbStage').onclick=e=>{if(e.target===e.currentTarget)lbClose()};
+{let sx=0,sy=0;$('#lbStage').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ $('#lbStage').addEventListener('touchend',e=>{if($('#lb').classList.contains('zoom')||e.changedTouches.length!==1)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)lbShow(lbI+(dx<0?1:-1));else if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5)lbClose()},{passive:true})}
+document.addEventListener('keydown',e=>{if(!$('#lb').classList.contains('show'))return;if(e.key==='Escape'){e.stopImmediatePropagation();lbClose()}else if(e.key==='ArrowRight')lbShow(lbI+1);else if(e.key==='ArrowLeft')lbShow(lbI-1)},true);
 document.addEventListener('focusout',e=>{if(openId&&(e.target.id==='sTitle'||e.target.id==='sNotes'))commitSheet()});
 $('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#addin').value.trim();if(v){$('#addin').value='';addTask(v)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openId)closeSheet()});
