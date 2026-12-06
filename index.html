@@ -108,7 +108,16 @@ body.lock{overflow:hidden}
 .opt i{font-style:normal;font-size:11px;font-weight:600;color:var(--ink2);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .opt.rec{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
 .opt .ck{margin-left:auto;width:22px;height:22px;border-radius:7px;border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);flex:none}
-.opt.on{background:var(--tint);border-color:var(--tint);color:var(--on-tint)}.opt.on span{color:color-mix(in srgb,var(--on-tint) 75%,transparent)}.opt.on i{color:var(--on-tint);background:color-mix(in srgb,var(--on-tint) 18%,transparent)}.opt.on .ck{border-color:var(--on-tint);background:var(--on-tint)}
+.opt{position:relative;overflow:hidden;transition:transform .5s cubic-bezier(.34,1.56,.64,1),color .2s .18s,border-color .3s,opacity .35s,box-shadow .3s}
+/* Answer fill: a pool of the tint spreads from the finger and settles with a small slosh; it drains back the same way. */
+.opt::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--tint);pointer-events:none;clip-path:circle(0 at var(--x,50%) var(--y,50%));transition:clip-path .45s cubic-bezier(.3,.7,.2,1)}
+.opt>*{position:relative;z-index:1}
+.opt.on{border-color:var(--tint);color:var(--on-tint)}.opt.on::before{clip-path:circle(150% at var(--x,50%) var(--y,50%))}
+.opts.picked .opt:not(.on){opacity:.4}
+.ask.leaving{overflow:hidden;opacity:0;transform:scale(.97);margin-bottom:0;padding-top:0;padding-bottom:0;transition:height .38s cubic-bezier(.4,0,.2,1),opacity .3s,transform .38s,margin .38s,padding .38s}
+@media(prefers-reduced-motion:no-preference){.opt.on.splash{animation:slosh .6s cubic-bezier(.3,.7,.3,1)}@keyframes slosh{0%{transform:scale(.95)}35%{transform:scale(1.02,.97)}60%{transform:scale(.995,1.01)}100%{transform:none}}}
+@media(prefers-reduced-motion:reduce){.opt::before,.ask.leaving{transition:none}}
+.opt.on span{color:color-mix(in srgb,var(--on-tint) 75%,transparent)}.opt.on i{color:var(--on-tint);background:color-mix(in srgb,var(--on-tint) 18%,transparent)}.opt.on .ck{border-color:var(--on-tint);background:var(--on-tint)}
 .other{display:flex;gap:6px;margin-top:6px}.other input{flex:1;height:36px;border-radius:18px;border:1px solid var(--edge);background:var(--glass2);padding:0 14px;font:16px var(--f);color:var(--ink);outline:none}
 .ask .sub{width:100%;margin-top:8px}
 .sheet .compose textarea{min-height:44px}
@@ -138,6 +147,26 @@ body.lock{overflow:hidden}
 .answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+/* Projects view: project -> milestones -> tasks, with what each waits on and the usage left */
+.seg.mini{width:max-content;margin:-4px auto 14px}.seg.mini button{flex:none;height:30px;padding:0 16px;font-size:13px}
+.cap{display:flex;align-items:center;gap:10px;padding:10px 14px;margin:0 0 12px;font-size:13px;color:var(--ink2)}
+.cap b{color:var(--ink);font-weight:600}.cap .meter{flex:none;width:64px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+.cap .meter i{display:block;height:100%;background:var(--ink2);border-radius:3px}
+.proj{margin:0 0 12px;overflow:hidden}
+.ph{padding:12px 14px 10px;cursor:pointer;user-select:none}
+.ph .pt{display:flex;align-items:baseline;gap:8px;font:600 16px/1.3 var(--f)}.ph .pt span{margin-left:auto;font:500 12px var(--f);color:var(--ink3);white-space:nowrap}
+.ph .sub{font-size:12px;color:var(--ink2);margin-top:3px}
+.pbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:8px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.pbar i{display:block;height:100%}
+.ms{padding:2px 0 6px}.ms+.ms{border-top:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}
+.mh{display:flex;gap:8px;padding:8px 14px 2px;font-size:12px;font-weight:600;color:var(--ink3);letter-spacing:.2px}.mh span{margin-left:auto;font-weight:500}
+.prow{display:flex;gap:10px;align-items:flex-start;padding:6px 14px;cursor:pointer}
+.prow .d{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px}
+.prow .ti{font-size:14px;line-height:1.4;overflow-wrap:anywhere}.prow.isdone .ti{color:var(--ink3)}
+.prow .chips{margin-top:3px}.chip.dep{background:transparent;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+.chip.now{background:var(--ink);color:var(--wbg)}
+a.chip{text-decoration:none}
+.next{padding:8px 14px 12px;font-size:13px;color:var(--ink2)}.next b{color:var(--ink);font-weight:600}
 .seg .badge{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:8px;font-size:11px;line-height:16px;background:var(--ink);color:var(--wbg);font-weight:600}
 </style></head>
 <body>
@@ -148,7 +177,9 @@ body.lock{overflow:hidden}
   <section class="card glass signin" id="signin"><p>Sign in with GitHub to open your board.</p><button class="btn lq" id="login">Sign in with GitHub</button></section>
   <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button></div>
 
+  <div class="seg glass mini" id="view" hidden><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button></div>
   <div id="asks"></div>
+  <div id="projects"></div>
   <section class="card glass" id="queue">
     <div class="qhead"><span class="dot"></span><b>Assistant</b><span id="qcount"></span></div>
     <ul class="qlist" id="qlist"></ul>
@@ -190,7 +221,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const now=()=>new Date().toISOString();
 const ago=iso=>{const s=(Date.now()-Date.parse(iso))/1000;if(!(s>=0))return'';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 let db=null,tasks=[],notes=[],board='personal',openId=null,collapsed={done:true};
-try{board=localStorage.getItem('tasks.board')||'personal'}catch(e){}
+let view='list';
+try{board=localStorage.getItem('tasks.board')||'personal';view=localStorage.getItem('tasks.view')||'list'}catch(e){}
 
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)}
 const who=n=>n.by==='me'?['You','me']:['Assistant',''];
@@ -215,6 +247,13 @@ function render(){
     b.innerHTML=(BN[b.dataset.b]||b.dataset.b)+(n?` <span class="badge">${n}</span>`:'')});
   const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
   $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(()=>loadImgs(),0);
+  // projects view (only on boards that have project cards)
+  const hasProj=tasks.some(t=>ofBoard(t)&&t.kind==='project');
+  $('#view').hidden=!hasProj;
+  const pv=hasProj&&view==='projects';
+  document.querySelectorAll('#view button').forEach(b=>{b.classList.toggle('on',b.dataset.vw===(pv?'projects':'list'));b.setAttribute('aria-pressed',b.dataset.vw===(pv?'projects':'list'))});
+  $('#projects').innerHTML=pv?projects():'';$('#groups').hidden=pv;
+  if(pv)return;
   // groups
   const list=tasks.filter(ofBoard);
   $('#groups').innerHTML=STATUS.map(([k,name,c])=>{
@@ -224,6 +263,56 @@ function render(){
     if(!items.length&&k!=='todo')return'';
     const shut=collapsed[k];
     return `<section class="group glass"><div class="gh" data-g="${k}" role="button" tabindex="0" aria-expanded="${!shut}"><i style="background:${c}"></i>${name}<span class="n">${items.length} ${shut?'›':'⌄'}</span></div>${shut?'':items.length?items.map(row).join(''):'<div class="empty">Nothing to do. Add a task below.</div>'}</section>`}).join('');
+}
+// ---- projects: project card -> milestones -> tasks; what waits on what; usage left -------------------
+const SC={done:'var(--done)',doing:'var(--ink)',waiting:'var(--wait)',blocked:'var(--block)',todo:'color-mix(in srgb,var(--ink) 22%,transparent)'};
+const short=t=>String(t.title||'').replace(/^\[[^\]]*\]\s*/,'');
+const hm=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+const natural=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+function capacity(){
+  // one Assistant to the user: the two engines' free usage is shown as one figure
+  const c=(boardData.meta||{}).capacity;if(!c)return'';
+  const M={claude:10,gemini:5},R={claude:20,gemini:5};let n=0,resets=[],wk=[];
+  for(const w of['claude','gemini']){const u=c[w];if(!u)continue;const left=u.reset&&Date.parse(u.reset)<Date.now()?100:(u.left??100);
+    n+=Math.max(0,Math.floor((left-R[w])/M[w]));if(u.reset)resets.push(u.reset);if(u.weekLeft!=null)wk.push(u.weekLeft)}
+  const w=wk.length?Math.round(wk.reduce((a,b)=>a+b,0)/wk.length):null,soon=resets.sort()[0];
+  return`<section class="cap glass"><span>Room now for about <b>${n} hour-long task${n===1?'':'s'}</b>${soon?` · more from ${hm(soon)}`:''}</span>${w!=null?`<span class="meter" title="This week: ${w}% left" aria-label="This week: ${w}% left"><i style="width:${w}%"></i></span>`:''}</section>`}
+function projects(){
+  const byId=Object.fromEntries(tasks.map(t=>[t.id,t]));
+  const done=i=>!byId[i]||byId[i].status==='done';
+  const waits=t=>t.status==='done'?[]:[...(t.needs||[]),...(t.after||[])].filter(i=>!done(i)&&(byId[i]||{}).kind!=='project');
+  const down={};for(const t of tasks)if(t.status!=='done')for(const i of waits(t))(down[i]=down[i]||[]).push(t.id);
+  const reach=(i,seen=new Set())=>{for(const k of down[i]||[])if(!seen.has(k)){seen.add(k);reach(k,seen)}return seen};
+  const live=t=>t.claim&&t.claim.until>now();
+  const ps=tasks.filter(t=>ofBoard(t)&&t.kind==='project').sort((a,b)=>(a.status==='done')-(b.status==='done')||(a.pri||2)-(b.pri||2));
+  return capacity()+ps.map(p=>{
+    const kids=tasks.filter(t=>t.project===p.id);
+    const cnt=k=>kids.filter(t=>(t.status||'todo')===k).length;
+    const parked=[...(p.needs||[]),...(p.after||[])].filter(i=>!done(i));
+    const sub=parked.length?`Starts after ${parked.map(i=>esc(short(byId[i]||{title:i}))).join(', ')}`:
+      `${cnt('done')} of ${kids.length} done${cnt('doing')?` · ${cnt('doing')} in progress`:''}${cnt('waiting')?` · ${cnt('waiting')} waiting on you`:''}`;
+    const bar=kids.length?`<div class="pbar">${['done','doing','waiting','blocked'].map(k=>cnt(k)?`<i style="width:${cnt(k)/kids.length*100}%;background:${SC[k]}"></i>`:'').join('')}</div>`:'';
+    const shut=collapsed['p:'+p.id]??(p.status==='done'||parked.length>0||(kids.length>0&&cnt('done')===kids.length));
+    let body='';
+    if(!shut){
+      const ms={};for(const t of kids)(ms[t.milestone||'Other']=ms[t.milestone||'Other']||[]).push(t);
+      body=Object.keys(ms).sort((a,b)=>a==='Other'?1:b==='Other'?-1:natural(a,b)).map(m=>{
+        const rows=ms[m].sort((a,b)=>(a.status==='done')-(b.status==='done')||natural(a.title||'',b.title||''));
+        const fin=rows.every(t=>t.status==='done');
+        if(fin)return`<div class="ms"><div class="mh">${esc(m)} · done<span>${rows.length}/${rows.length}</span></div></div>`;
+        return`<div class="ms"><div class="mh">${esc(m)}<span>${rows.filter(t=>t.status==='done').length}/${rows.length}</span></div>${rows.map(t=>{
+          const w=waits(t),n=reach(t.id).size,pr=(t.link||'').match(/\/pull\/(\d+)$/);
+          const chips=[live(t)?'<span class="chip now">Working now</span>':'',
+            t.status==='waiting'?'<span class="chip q">Your answer</span>':'',
+            ...w.slice(0,2).map(i=>`<span class="chip dep">After ${esc(short(byId[i]||{title:i}).slice(0,28))}</span>`),
+            t.status!=='done'&&n?`<span class="chip">Unblocks ${n}</span>`:'',
+            pr?`<a class="chip" href="${esc(t.link)}" target="_blank" rel="noopener">PR #${pr[1]}</a>`:'',
+            t.status!=='done'&&t.est?`<span class="chip">${esc(t.est.size||'')}${t.est.min?` · ${t.est.min>=60?Math.round(t.est.min/6)/10+' h':t.est.min+' min'}`:''}</span>`:''].filter(Boolean).join('');
+          return`<div class="prow lq ${t.status==='done'?'isdone':''}" data-pid="${esc(t.id)}" role="button" tabindex="0"><i class="d" style="background:${SC[t.status||'todo']}"></i><div class="tx"><div class="ti">${esc(short(t))}</div>${chips?`<div class="chips">${chips}</div>`:''}</div></div>`}).join('')}</div>`}).join('');
+      const nx=kids.filter(t=>(t.status==='todo'||t.status==='doing')&&!waits(t).length&&!live(t)).sort((a,b)=>reach(b.id).size-reach(a.id).size||(a.pri||2)-(b.pri||2))[0];
+      if(nx)body+=`<div class="next">Next up: <b>${esc(short(nx))}</b>${reach(nx.id).size?` · unblocks ${reach(nx.id).size}`:''}</div>`;
+    }
+    return`<section class="proj glass"><div class="ph" data-pg="${esc(p.id)}" role="button" tabindex="0" aria-expanded="${!shut}"><div class="pt">${esc(short(p).replace(/^Project:\s*/,'').replace(/^./,c=>c.toUpperCase()))}<span>${shut?'›':'⌄'}</span></div><div class="sub">${sub}</div>${bar}</div>${body}</section>`}).join('');
 }
 // a question in the style Claude asks: options with a short description, the recommended one first, plus "Other"
 function askOf(t){
@@ -308,6 +397,13 @@ async function upload(files){const at=await token();if(!at)return showSignin();c
 function decide(taskId,choice){const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
   t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();
   d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,state:'queued',createdAt:ts()}});toast('Answered: '+choice)}
+// Answer taps update in place (no re-render), so the fill can run; render() later shows the same state.
+function splash(b,on){b.classList.toggle('on',on);b.classList.remove('splash');if(on){void b.offsetWidth;b.classList.add('splash')}}
+function syncPicks(id){const s=picks[id]||[];
+  document.querySelectorAll('.opt').forEach(o=>{if(o.dataset.task!==id)return;const on=s.includes(o.dataset.opt);
+    if(on!==o.classList.contains('on'))splash(o,on);o.setAttribute('aria-pressed',on)});
+  document.querySelectorAll('[data-submit]').forEach(x=>{if(x.dataset.submit!==id)return;x.disabled=!s.length;x.textContent='Submit'+(s.length?' ('+s.length+')':'')})}
+function drain(card){card.style.height=card.offsetHeight+'px';void card.offsetHeight;card.classList.add('leaving');card.style.height='0px'}
 function delTask(id){change('delete '+id,d=>{delete d.tasks[id]})}
 function delNote(id){change('remove note',d=>{delete d.notes[id]})}
 function showSignin(){$('#signin').classList.add('show');$('#sync').textContent='Signed out'}
@@ -334,14 +430,21 @@ function closeSheet(){
 }
 
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button,[data-g],.row,#back');if(!b)return;
+  if(e.target.closest('a.chip'))return;
+  const b=e.target.closest('button,[data-g],[data-pg],.row,.prow,#back');if(!b)return;
+  if(b.dataset.vw){view=b.dataset.vw;try{localStorage.setItem('tasks.view',view)}catch(x){}return render()}
+  if(b.dataset.pg){const k='p:'+b.dataset.pg,el=b.closest('.proj');collapsed[k]=!(el&&el.querySelector('.ms,.next')?true:false);return render()}
+  if(b.dataset.pid)return openSheet(b.dataset.pid);
   if(b.dataset.b){board=b.dataset.b;try{localStorage.setItem('tasks.board',board)}catch(x){}return render()}
   if(b.dataset.tick){e.stopPropagation();const t=tasks.find(x=>x.id===b.dataset.tick);return save(t.id,t.status==='done'?{status:'todo',doneAt:''}:{status:'done',doneAt:now()})}
   if(b.dataset.g){collapsed[b.dataset.g]=!collapsed[b.dataset.g];return render()}
   if(b.dataset.unq)return delNote(b.dataset.unq);
   if(b.dataset.opt){e.stopPropagation();const id=b.dataset.task,t=tasks.find(x=>x.id===id),a=t&&askOf(t);if(!a)return;
-    if(a.multi){const s=picks[id]||(picks[id]=[]),i=s.indexOf(b.dataset.opt);i<0?s.push(b.dataset.opt):s.splice(i,1);render();if(openId)fillSheet();return}
-    b.classList.add('on');b.closest('.opts').querySelectorAll('.opt').forEach(o=>{if(o!==b)o.style.opacity='.45'});setTimeout(()=>decide(id,b.dataset.opt),260);return}
+    if(a.multi){const s=picks[id]||(picks[id]=[]),i=s.indexOf(b.dataset.opt);i<0?s.push(b.dataset.opt):s.splice(i,1);syncPicks(id);return}
+    if(b.closest('.opts').classList.contains('picked'))return;
+    splash(b,true);b.closest('.opts').classList.add('picked');
+    const slow=!matchMedia('(prefers-reduced-motion:reduce)').matches,card=b.closest('.ask');
+    setTimeout(()=>{if(slow&&card)drain(card);setTimeout(()=>decide(id,b.dataset.opt),slow?380:0)},slow?420:150);return}
   if(b.dataset.submit){e.stopPropagation();const s=picks[b.dataset.submit];if(s&&s.length)decide(b.dataset.submit,s.join(', '));return}
   if(b.dataset.othersend){e.stopPropagation();const inp=b.parentNode.querySelector('input'),v=inp.value.trim();if(v)decide(b.dataset.othersend,v);return}
   if(b.dataset.attach!==undefined){attachFor=b.dataset.attach;$('#file').value='';$('#file').click();return}
@@ -356,7 +459,7 @@ document.addEventListener('click',e=>{
   if(b.classList.contains('row'))return openSheet(b.dataset.id);
 });
 // liquid press: the glass dips and a light follows the finger; works on iOS where :active barely fires
-const pressEl=e=>e.target.closest&&e.target.closest('button,.row,.gh');
+const pressEl=e=>e.target.closest&&e.target.closest('button,.row,.gh,.prow,.ph');
 document.addEventListener('pointerdown',e=>{const el=pressEl(e);if(!el||el.disabled)return;if(!el.classList.contains('lq')&&!el.classList.contains('tick'))el.classList.add('lq');const r=el.getBoundingClientRect();el.style.setProperty('--x',(e.clientX-r.left)+'px');el.style.setProperty('--y',(e.clientY-r.top)+'px');el.classList.add('pressed');
   const up=()=>{setTimeout(()=>el.classList.remove('pressed'),60);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)},{passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.other){const v=e.target.value.trim();if(v)decide(e.target.dataset.other,v)}});
