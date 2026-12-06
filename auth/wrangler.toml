@@ -1,0 +1,9 @@
+name = "tandem-auth"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+APP_URL = "https://lucasmasuno.github.io/tandem/"
+ALLOWED_LOGIN = "lucasmasuno"
+GH_CLIENT_ID = "REPLACE_WITH_GITHUB_APP_CLIENT_ID"
+# GH_CLIENT_SECRET is set with: wrangler secret put GH_CLIENT_SECRET
