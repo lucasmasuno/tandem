@@ -112,6 +112,9 @@ body.lock{overflow:hidden}
 .other{display:flex;gap:6px;margin-top:6px}.other input{flex:1;height:36px;border-radius:18px;border:1px solid var(--edge);background:var(--glass2);padding:0 14px;font:16px var(--f);color:var(--ink);outline:none}
 .ask .sub{width:100%;margin-top:8px}
 .sheet .compose textarea{min-height:44px}
+.att{width:36px;padding:0;font-size:18px;line-height:1}
+.imgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.imgs img{width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid var(--edge);background:var(--glass2);cursor:zoom-in}
+.imgs img.big{width:100%;height:auto;max-height:70svh;object-fit:contain;cursor:zoom-out}
 .answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
@@ -128,7 +131,7 @@ body.lock{overflow:hidden}
   <section class="card glass" id="queue">
     <div class="qhead"><span class="dot"></span><b>Assistant</b><span id="qcount"></span></div>
     <ul class="qlist" id="qlist"></ul>
-    <div class="compose"><textarea id="qin" rows="1" placeholder="Ask, request or add a task…"></textarea><button class="btn lq" id="qsend">Send</button></div>
+    <div class="compose"><button class="btn ghost lq att" data-attach="" aria-label="Add image">＋</button><textarea id="qin" rows="1" placeholder="Ask, request or add a task…"></textarea><button class="btn lq" id="qsend">Send</button></div>
   </section>
 
   <div id="groups"></div>
@@ -145,10 +148,11 @@ body.lock{overflow:hidden}
   <div class="lab">Priority</div><div class="pills" id="sPri"></div>
   <div class="lab">Details</div><textarea id="sNotes" placeholder="Anything worth knowing"></textarea>
   <div class="lab">Note about this task</div>
-  <div class="compose" style="margin-top:0"><textarea id="sQ" rows="1" placeholder="Note about this task"></textarea><button class="btn lq" id="sQsend">Add</button></div>
+  <div class="compose" style="margin-top:0"><button class="btn ghost lq att" data-attach="task" aria-label="Add image">＋</button><textarea id="sQ" rows="1" placeholder="Note about this task"></textarea><button class="btn lq" id="sQsend">Add</button></div>
   <ul class="qlist" id="sQlist"></ul>
   <div class="acts"><button class="btn red lq" id="sDel">Delete</button><button class="btn ghost lq" id="sClose">Done</button></div>
 </div></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -167,6 +171,7 @@ try{board=localStorage.getItem('tasks.board')||'personal'}catch(e){}
 
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)}
 const who=n=>n.by==='me'?['You','me']:['Assistant',''];
+const imgs=n=>Array.isArray(n.images)&&n.images.length?`<span class="imgs">${n.images.map(p=>`<img data-src="${esc(p)}" alt="Image">`).join('')}</span>`:'';
 const state=n=>n.by==='me'?(n.state==='queued'?' · waiting':' · answered'):'';
 const ofBoard=t=>(t.board||'personal')===board;
 
@@ -178,8 +183,8 @@ function render(){
   const replies=q.filter(n=>n.by!=='me').slice(0,3);
   $('#qcount').textContent=pending.length?pending.length+' waiting':'All answered';
   $('#asks').innerHTML=tasks.filter(t=>ofBoard(t)&&askOf(t)&&!t.decision&&t.status!=='done').sort((a,b)=>(a.pri||2)-(b.pri||2)).map(t=>`<section class="ask glass">${askBlock(t,true)}</section>`).join('');
-  const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
-  $('#qlist').innerHTML=[...pending,...replies].map(line).join('');
+  const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
+  $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(loadImgs,0);
   // groups
   const list=tasks.filter(ofBoard);
   $('#groups').innerHTML=STATUS.map(([k,name,c])=>{
@@ -252,7 +257,21 @@ function save(id,patch){const t=tasks.find(x=>x.id===id);if(!t)return;if(!Object
   return change('update '+id,d=>{if(d.tasks[id]){Object.assign(d.tasks[id],patch,{updatedAt:ts()});for(const k in patch)if(patch[k]==='')delete d.tasks[id][k]}})}
 function addTask(title){const id=nid('t');change('add task',d=>{d.tasks[id]={title,board,status:'todo',owner:'me',pri:2,notes:'',createdAt:ts(),updatedAt:ts(),createdBy:'me'}});toast('Added')}
 // notes go to the assistant; whichever of Claude or Gemini is free picks them up
-function addNote(text,taskId){const id=nid('n');change('note',d=>{d.notes[id]={text,taskId:taskId||'',board,by:'me',to:'',state:'queued',createdAt:ts()}});toast('Sent')}
+function addNote(text,taskId,images){const id=nid('n');change('note',d=>{d.notes[id]={text,taskId:taskId||'',board,by:'me',to:'',state:'queued',createdAt:ts(),...(images&&images.length?{images}:{})}});toast('Sent')}
+// images: shrunk on the phone, stored in the private repo under uploads/, shown through the API with the user's token
+const RAW=p=>`https://api.github.com/repos/${CFG.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+const imgCache={};
+async function loadImgs(root){for(const im of (root||document).querySelectorAll('img[data-src]:not([src])')){const p=im.dataset.src;
+  try{if(!imgCache[p]){const at=await token();const r=await fetch(RAW(p)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)continue;imgCache[p]=URL.createObjectURL(await r.blob())}im.src=imgCache[p]}catch(e){}}}
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=no;im.src=u})}
+let attachFor=null;
+async function upload(files){const at=await token();if(!at)return showSignin();const paths=[];toast('Uploading '+files.length+' image'+(files.length>1?'s':'')+'…');
+  for(const f of files){try{const b64=await shrink(f),d=new Date(),p=`uploads/${d.toISOString().slice(0,7)}/${nid('img')}.jpg`;
+    const r=await fetch(RAW(p),{method:'PUT',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'},body:JSON.stringify({message:'tandem: image (app)',content:b64,branch:'main'})});
+    if(r.ok)paths.push(p)}catch(e){}}
+  if(!paths.length)return toast('Upload failed, try again');
+  const box=attachFor==='task'?$('#sQ'):$('#qin'),text=box.value.trim();box.value='';box.style.height='';
+  addNote(text||'Image',attachFor==='task'?openId:'',paths)}
 // an answer goes back to whoever asked, since they know what each option does
 function decide(taskId,choice){const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
   t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();
@@ -272,7 +291,7 @@ function fillSheet(){
   pills($('#sOwner'),OWNERS,isAi(t.owner)?'ai':t.owner||'','owner');
   pills($('#sPri'),PRI,t.pri||2,'pri');
   const ns=notes.filter(n=>n.taskId===t.id).sort((a,b)=>(a.createdAt<b.createdAt?-1:1));
-  $('#sQlist').innerHTML=ns.map(n=>`<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}<span class="m">${ago(n.createdAt)}${state(n)}</span></span></li>`).join('');
+  $('#sQlist').innerHTML=ns.map(n=>`<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${ago(n.createdAt)}${state(n)}</span></span></li>`).join('');setTimeout(()=>loadImgs($('#sQlist')),0);
 }
 function commitSheet(){const t=tasks.find(x=>x.id===openId);if(!t)return;const title=$('#sTitle').value.trim(),n=$('#sNotes').value;const p={};if(title&&title!==t.title)p.title=title;if(n!==(t.notes||''))p.notes=n;if(Object.keys(p).length)save(t.id,p)}
 function openSheet(id){openId=id;$('#back').classList.add('show');document.body.classList.add('lock');fillSheet()}
@@ -292,6 +311,7 @@ document.addEventListener('click',e=>{
     b.classList.add('on');b.closest('.opts').querySelectorAll('.opt').forEach(o=>{if(o!==b)o.style.opacity='.45'});setTimeout(()=>decide(id,b.dataset.opt),260);return}
   if(b.dataset.submit){e.stopPropagation();const s=picks[b.dataset.submit];if(s&&s.length)decide(b.dataset.submit,s.join(', '));return}
   if(b.dataset.othersend){e.stopPropagation();const inp=b.parentNode.querySelector('input'),v=inp.value.trim();if(v)decide(b.dataset.othersend,v);return}
+  if(b.dataset.attach!==undefined){attachFor=b.dataset.attach;$('#file').value='';$('#file').click();return}
   if(b.id==='login'){location.href=CFG.auth+'/login?return='+encodeURIComponent(location.origin+location.pathname);return}
   if(b.dataset.k&&openId){const v=b.dataset.v;const cur=tasks.find(x=>x.id===openId);if(b.dataset.k==='owner'&&v==='ai'&&isAi(cur&&cur.owner))return;return save(openId,b.dataset.k==='pri'?{pri:+v}:b.dataset.k==='status'?{status:v,doneAt:v==='done'?now():''}:{[b.dataset.k]:v})}
   if(b.id==='qsend'){const v=$('#qin').value.trim();if(v){$('#qin').value='';$('#qin').style.height='';addNote(v)}return}
@@ -308,6 +328,8 @@ document.addEventListener('pointerdown',e=>{const el=pressEl(e);if(!el||el.disab
   const up=()=>{setTimeout(()=>el.classList.remove('pressed'),60);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)},{passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.other){const v=e.target.value.trim();if(v)decide(e.target.dataset.other,v)}});
 document.addEventListener('input',e=>{if(e.target.matches('.compose textarea')){e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight+2,160)+'px'}});
+$('#file').addEventListener('change',e=>{const fs=[...e.target.files].slice(0,4);if(fs.length)upload(fs)});
+document.addEventListener('click',e=>{if(e.target.matches('.imgs img'))e.target.classList.toggle('big')});
 document.addEventListener('focusout',e=>{if(openId&&(e.target.id==='sTitle'||e.target.id==='sNotes'))commitSheet()});
 $('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#addin').value.trim();if(v){$('#addin').value='';addTask(v)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openId)closeSheet()});
