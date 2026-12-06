@@ -36,7 +36,7 @@ h1{font-size:40px;line-height:1.05;letter-spacing:-.02em;margin:6px 4px 14px;fon
 .qlist{margin:8px 0 0;padding:0;list-style:none}
 .qlist li{display:flex;gap:10px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent);font-size:15px}
 .qlist li:first-child{border-top:0}
-.qlist .who{flex:none;font-size:13px;font-weight:700;color:var(--claude);width:52px;padding-top:2px}
+.qlist .who{flex:none;font-size:13px;font-weight:700;color:var(--claude);width:68px;padding-top:2px}
 .qlist .who.me{color:var(--tint)}
 .qlist .t{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
 .qlist .m{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
@@ -84,13 +84,30 @@ textarea:focus,input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 35
 .note{font-size:13px;color:var(--ink3);margin:6px 2px 0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:20;padding:10px 16px;border-radius:999px;font-size:14px;display:none}
 .toast.show{display:block}
-button:active,.row:active,.gh:active{opacity:.6}
+.lq{position:relative;overflow:hidden;transition:transform .5s cubic-bezier(.34,1.56,.64,1),background-color .25s,color .25s,box-shadow .3s;will-change:transform}
+.lq::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(140px circle at var(--x,50%) var(--y,50%),rgba(255,255,255,.45),transparent 65%)}
+.lq.pressed{transform:scale(.95);transition-duration:.14s}.lq.pressed::after{opacity:1;transition-duration:.08s}
+.row.lq.pressed{transform:scale(.985)}
+.tick{transition:transform .5s cubic-bezier(.34,1.56,.64,1)}.tick.pressed{transform:scale(.82);transition-duration:.12s}
+.btn:disabled{opacity:.45}.gh.lq.pressed{transform:none}
 .stop{position:sticky;top:-10px;z-index:1;display:flex;align-items:center;justify-content:flex-end;margin:-10px -18px 4px;padding:10px 18px 6px;background:var(--glass2);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .stop .grab{position:absolute;left:50%;top:8px;transform:translateX(-50%);margin:0}
 .stop .btn{height:40px;margin-top:6px}
 body.lock{overflow:hidden}
-.to{display:flex;gap:6px;margin-top:10px}.to button{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--edge);background:var(--glass);color:var(--ink2);font:600 14px/1 var(--f);cursor:pointer}.to button.on{background:var(--ink);color:var(--wbg);border-color:var(--ink)}
-.choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.choices button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--tint);background:color-mix(in srgb,var(--tint) 12%,transparent);color:var(--tint);font:600 15px/1 var(--f);cursor:pointer}
+.ask{padding:14px 14px 12px;margin:0 0 16px}.sheet .ask{padding:0;margin:4px 0 0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.ask .from{font-size:13px;font-weight:600;color:var(--ink2);margin:0 2px 2px;display:flex;gap:8px}.ask .from em{font-style:normal;margin-left:auto;color:var(--ink3);font-weight:500}
+.ask .q{font-size:17px;font-weight:700;line-height:1.3;margin:0 2px 10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:18px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);font:inherit;cursor:pointer;box-shadow:inset 0 1px 0 var(--edge),0 2px 10px var(--rim)}
+.opt b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}.opt span{display:block;font-size:14px;line-height:1.35;color:var(--ink2);margin-top:3px}
+.opt i{font-style:normal;font-size:12px;font-weight:700;color:var(--tint);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--tint) 13%,transparent)}
+.opt.rec{border-color:color-mix(in srgb,var(--tint) 45%,var(--edge))}
+.opt .ck{margin-left:auto;width:22px;height:22px;border-radius:7px;border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);flex:none}
+.opt.on{background:var(--tint);border-color:var(--tint);color:#fff}.opt.on span{color:rgba(255,255,255,.85)}.opt.on i{color:#fff;background:rgba(255,255,255,.2)}.opt.on .ck{border-color:#fff;background:#fff}
+.other{display:flex;gap:8px;margin-top:8px}.other input{flex:1;height:44px;border-radius:16px;border:1px solid var(--edge);background:var(--glass2);padding:0 14px;font:16px var(--f);color:var(--ink);outline:none}
+.ask .sub{width:100%;margin-top:8px}
+.sheet .compose textarea{min-height:44px}
+.answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
 </style></head>
@@ -99,33 +116,33 @@ body.lock{overflow:hidden}
 <div class="wrap">
   <div class="top"><h1>Tandem</h1></div>
   <div class="sync" id="sync">Connecting…</div>
-  <section class="card glass signin" id="signin"><p>Sign in with GitHub to open your board.</p><button class="btn" id="login">Sign in with GitHub</button></section>
-  <div class="seg glass" id="seg"><button data-b="personal" class="on">Personal</button><button data-b="hachi">Hachi</button></div>
+  <section class="card glass signin" id="signin"><p>Sign in with GitHub to open your board.</p><button class="btn lq" id="login">Sign in with GitHub</button></section>
+  <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button></div>
 
+  <div id="asks"></div>
   <section class="card glass" id="queue">
-    <div class="qhead"><span class="dot"></span><b>Notes</b><span id="qcount"></span></div>
+    <div class="qhead"><span class="dot"></span><b>Assistant</b><span id="qcount"></span></div>
     <ul class="qlist" id="qlist"></ul>
-    <div class="to" id="to"><button data-to="claude" class="on" aria-pressed="true">To Claude</button><button data-to="gemini" aria-pressed="false">To Gemini</button></div>
-    <div class="compose"><textarea id="qin" rows="1" placeholder="Note or request"></textarea><button class="btn" id="qsend">Send</button></div>
+    <div class="compose"><textarea id="qin" rows="1" placeholder="Ask, request or add a task…"></textarea><button class="btn lq" id="qsend">Send</button></div>
   </section>
 
   <div id="groups"></div>
 </div>
 
-<form class="bar glass" id="add"><input id="addin" placeholder="New task" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
+<form class="bar glass" id="add"><input id="addin" placeholder="New task" autocomplete="off" enterkeyhint="done"><button class="btn lq" type="submit">Add</button></form>
 
 <div class="sheet-back" id="back"><div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-label="Task">
-  <div class="stop"><span class="grab"></span><button class="btn ghost" id="sTop">Done</button></div>
+  <div class="stop"><span class="grab"></span><button class="btn ghost lq" id="sTop">Done</button></div>
   <input class="title" id="sTitle" maxlength="200" aria-label="Title">
-  <div class="lab" id="sChoiceLab">Your decision</div><div class="pills" id="sChoices"></div>
+  <div id="sAsk"></div>
   <div class="lab">Status</div><div class="pills" id="sStatus"></div>
   <div class="lab">Who</div><div class="pills" id="sOwner"></div>
   <div class="lab">Priority</div><div class="pills" id="sPri"></div>
   <div class="lab">Details</div><textarea id="sNotes" placeholder="Anything worth knowing"></textarea>
-  <div class="lab">Note about this task (goes to whoever you picked above the notes)</div>
-  <div class="compose" style="margin-top:0"><textarea id="sQ" rows="1" placeholder="Note about this task"></textarea><button class="btn" id="sQsend">Add</button></div>
+  <div class="lab">Note about this task</div>
+  <div class="compose" style="margin-top:0"><textarea id="sQ" rows="1" placeholder="Note about this task"></textarea><button class="btn lq" id="sQsend">Add</button></div>
   <ul class="qlist" id="sQlist"></ul>
-  <div class="acts"><button class="btn red" id="sDel">Delete</button><button class="btn ghost" id="sClose">Done</button></div>
+  <div class="acts"><button class="btn red lq" id="sDel">Delete</button><button class="btn ghost lq" id="sClose">Done</button></div>
 </div></div>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
@@ -133,17 +150,19 @@ body.lock{overflow:hidden}
 {
 const CFG={repo:'lucasmasuno/tasks',file:'data/board.json',auth:'https://tandem-auth.lucasmasuno.workers.dev'};
 const STATUS=[['waiting','Waiting on you','var(--wait)'],['todo','To do','color-mix(in srgb,var(--ink) 35%,transparent)'],['doing','In progress','var(--tint)'],['blocked','Blocked','var(--block)'],['done','Done','var(--done)']];
-const OWNERS=[['me','Me'],['claude','Claude'],['gemini','Gemini'],['','Anyone']];
+const OWNERS=[['me','Me'],['ai','Assistant']];
+const isAi=o=>o==='claude'||o==='gemini'||o==='ai';
 const PRI=[[1,'Urgent'],[2,'Normal'],[3,'Someday']];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const now=()=>new Date().toISOString();
 const ago=iso=>{const s=(Date.now()-Date.parse(iso))/1000;if(!(s>=0))return'';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
-let db=null,tasks=[],notes=[],board='personal',openId=null,collapsed={done:true},sendTo='claude';
+let db=null,tasks=[],notes=[],board='personal',openId=null,collapsed={done:true};
 try{board=localStorage.getItem('tasks.board')||'personal'}catch(e){}
 
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)}
-const who=n=>n.by==='claude'?['Claude','']:n.by==='gemini'?['Gemini','gem']:['You','me'];
+const who=n=>n.by==='me'?['You','me']:['Assistant',''];
+const state=n=>n.by==='me'?(n.state==='queued'?' · waiting':' · answered'):'';
 const ofBoard=t=>(t.board||'personal')===board;
 
 function render(){
@@ -151,10 +170,10 @@ function render(){
   // notes queue: what is still waiting for Claude, plus Claude's latest replies
   const q=notes.filter(n=>(n.board||'personal')===board).sort((a,b)=>(a.createdAt<b.createdAt?1:-1));
   const pending=q.filter(n=>n.by==='me'&&n.state==='queued');
-  const pc=pending.filter(n=>(n.to||'claude')==='claude').length,pg=pending.length-pc;
-  const replies=q.filter(n=>n.by==='claude'||n.by==='gemini').slice(0,3);
-  $('#qcount').textContent=pending.length?[pc&&pc+' for Claude',pg&&pg+' for Gemini'].filter(Boolean).join(' · '):'All answered';
-  const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${n.by==='me'?(n.state==='queued'?' · waiting for '+(n.to==='gemini'?'Gemini':'Claude'):' · answered'):''}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
+  const replies=q.filter(n=>n.by!=='me').slice(0,3);
+  $('#qcount').textContent=pending.length?pending.length+' waiting':'All answered';
+  $('#asks').innerHTML=tasks.filter(t=>ofBoard(t)&&askOf(t)&&!t.decision&&t.status!=='done').sort((a,b)=>(a.pri||2)-(b.pri||2)).map(t=>`<section class="ask glass">${askBlock(t,true)}</section>`).join('');
+  const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
   $('#qlist').innerHTML=[...pending,...replies].map(line).join('');
   // groups
   const list=tasks.filter(ofBoard);
@@ -166,11 +185,23 @@ function render(){
     const shut=collapsed[k];
     return `<section class="group glass"><div class="gh" data-g="${k}" role="button" tabindex="0" aria-expanded="${!shut}"><i style="background:${c}"></i>${name}<span class="n">${items.length} ${shut?'›':'⌄'}</span></div>${shut?'':items.length?items.map(row).join(''):'<div class="empty">Nothing to do. Add a task below.</div>'}</section>`}).join('');
 }
-const choiceBtns=t=>Array.isArray(t.choices)&&t.choices.length&&t.status!=='done'&&!t.decision?`<div class="choices">${t.choices.map(c=>`<button data-choice="${esc(c)}" data-task="${esc(t.id)}">${esc(c)}</button>`).join('')}</div>`:(t.decision&&t.status!=='done'?`<div class="chips"><span class="chip q">You chose: ${esc(t.decision)}</span></div>`:'');
+// a question in the style Claude asks: options with a short description, the recommended one first, plus "Other"
+function askOf(t){
+  if(t.ask&&Array.isArray(t.ask.options)&&t.ask.options.length)return{q:t.ask.q||t.title,multi:!!t.ask.multi,options:t.ask.options.map(o=>typeof o==='string'?{label:o}:o)};
+  if(Array.isArray(t.choices)&&t.choices.length)return{q:t.title,multi:false,options:t.choices.map(c=>({label:String(c)}))};
+  return null}
+let picks={};
+function askBlock(t,withTitle){
+  const a=askOf(t);if(!a)return'';
+  if(t.decision)return`<div class="answered">You answered: <b>${esc(t.decision)}</b></div>`;
+  const sel=picks[t.id]||[];
+  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}<div class="q">${esc(a.q)}</div><div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label);
+    return`<button class="opt lq ${i===0&&a.options.length>1?'rec':''} ${on?'on':''}" data-opt="${esc(o.label)}" data-task="${esc(t.id)}" ${a.multi?`aria-pressed="${on}"`:''}><b>${esc(o.label)}${i===0&&a.options.length>1?'<i>Recommended</i>':''}${a.multi?'<span class="ck"></span>':''}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}</button>`}).join('')}</div>
+  <div class="other"><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
 function row(t){
   const qn=notes.filter(n=>n.taskId===t.id&&n.by==='me'&&n.state==='queued').length;
-  const chips=[t.owner==='claude'?'<span class="chip claude">Claude</span>':t.owner==='gemini'?'<span class="chip gemini">Gemini</span>':t.owner==='me'?'<span class="chip">Me</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.pri===3?'<span class="chip">Someday</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
-  return `<div class="row ${t.status==='done'?'isdone':''}" data-id="${esc(t.id)}"><button class="tick ${t.status==='done'?'on':''}" data-tick="${esc(t.id)}" aria-label="${t.status==='done'?'Mark not done':'Mark done'}"></button><div class="tx"><div class="ti">${esc(t.title)}</div>${chips?`<div class="chips">${chips}</div>`:''}${choiceBtns(t)}</div></div>`;
+  const chips=[askOf(t)&&!t.decision&&t.status!=='done'?'<span class="chip q">Needs your answer</span>':'',t.owner==='me'&&t.status!=='waiting'?'<span class="chip">You</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.pri===3?'<span class="chip">Someday</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
+  return `<div class="row lq ${t.status==='done'?'isdone':''}" data-id="${esc(t.id)}"><button class="tick ${t.status==='done'?'on':''}" data-tick="${esc(t.id)}" aria-label="${t.status==='done'?'Mark not done':'Mark done'}"></button><div class="tx"><div class="ti">${esc(t.title)}</div>${chips?`<div class="chips">${chips}</div>`:''}</div></div>`;
 }
 
 // data: one JSON file in the private repo, read and written through the GitHub API
@@ -215,26 +246,28 @@ const nid=p=>p+'-'+Date.now()+Math.random().toString(36).slice(2,3);
 function save(id,patch){const t=tasks.find(x=>x.id===id);if(!t)return;if(!Object.keys(patch).some(k=>t[k]!==patch[k]))return;
   return change('update '+id,d=>{if(d.tasks[id]){Object.assign(d.tasks[id],patch,{updatedAt:ts()});for(const k in patch)if(patch[k]==='')delete d.tasks[id][k]}})}
 function addTask(title){const id=nid('t');change('add task',d=>{d.tasks[id]={title,board,status:'todo',owner:'me',pri:2,notes:'',createdAt:ts(),updatedAt:ts(),createdBy:'me'}});toast('Added')}
-function addNote(text,taskId){const id=nid('n'),to=sendTo;change('note',d=>{d.notes[id]={text,taskId:taskId||'',board,by:'me',to,state:'queued',createdAt:ts()}});toast(to==='gemini'?'Sent to Gemini':'Sent to Claude')}
-function decide(taskId,choice){const id=nid('n');change('decision '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;t.decision=choice;t.status='todo';t.owner='claude';t.updatedAt=ts();
-  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:'claude',decision:true,state:'queued',createdAt:ts()}});toast('Sent to Claude: '+choice)}
+// notes go to the assistant; whichever of Claude or Gemini is free picks them up
+function addNote(text,taskId){const id=nid('n');change('note',d=>{d.notes[id]={text,taskId:taskId||'',board,by:'me',to:'',state:'queued',createdAt:ts()}});toast('Sent')}
+// an answer goes back to whoever asked, since they know what each option does
+function decide(taskId,choice){const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
+  t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();
+  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,state:'queued',createdAt:ts()}});toast('Answered: '+choice)}
 function delTask(id){change('delete '+id,d=>{delete d.tasks[id]})}
 function delNote(id){change('remove note',d=>{delete d.notes[id]})}
 function showSignin(){$('#signin').classList.add('show');$('#sync').textContent='Signed out'}
 
 // sheet
-function pills(el,opts,cur,key){el.innerHTML=opts.map(([v,l])=>`<button data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(cur??'')===String(v)}" class="${String(cur??'')===String(v)?'on':''}">${l}</button>`).join('')}
+function pills(el,opts,cur,key){el.innerHTML=opts.map(([v,l])=>`<button class="lq ${String(cur??'')===String(v)?'on':''}" data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(cur??'')===String(v)}">${l}</button>`).join('')}
 function fillSheet(){
   const t=tasks.find(x=>x.id===openId);if(!t)return closeSheet();
   if(document.activeElement!==$('#sTitle'))$('#sTitle').value=t.title||'';
   if(document.activeElement!==$('#sNotes'))$('#sNotes').value=t.notes||'';
-  const ch=Array.isArray(t.choices)&&t.choices.length;$('#sChoiceLab').style.display=$('#sChoices').style.display=ch?'':'none';
-  if(ch)$('#sChoices').innerHTML=t.choices.map(c=>`<button data-choice="${esc(c)}" data-task="${esc(t.id)}" class="${t.decision===c?'on':''}">${esc(c)}</button>`).join('');
+  if(!$('#sAsk').contains(document.activeElement))$('#sAsk').innerHTML=askOf(t)?`<div class="ask">${askBlock(t,false)}</div>`:'';
   pills($('#sStatus'),STATUS.map(([k,n])=>[k,n]),t.status||'todo','status');
-  pills($('#sOwner'),OWNERS,t.owner||'','owner');
+  pills($('#sOwner'),OWNERS,isAi(t.owner)?'ai':t.owner||'','owner');
   pills($('#sPri'),PRI,t.pri||2,'pri');
   const ns=notes.filter(n=>n.taskId===t.id).sort((a,b)=>(a.createdAt<b.createdAt?-1:1));
-  $('#sQlist').innerHTML=ns.map(n=>`<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}<span class="m">${ago(n.createdAt)}${n.by==='me'?(n.state==='queued'?' · waiting for '+(n.to==='gemini'?'Gemini':'Claude'):' · answered'):''}</span></span></li>`).join('');
+  $('#sQlist').innerHTML=ns.map(n=>`<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}<span class="m">${ago(n.createdAt)}${state(n)}</span></span></li>`).join('');
 }
 function commitSheet(){const t=tasks.find(x=>x.id===openId);if(!t)return;const title=$('#sTitle').value.trim(),n=$('#sNotes').value;const p={};if(title&&title!==t.title)p.title=title;if(n!==(t.notes||''))p.notes=n;if(Object.keys(p).length)save(t.id,p)}
 function openSheet(id){openId=id;$('#back').classList.add('show');document.body.classList.add('lock');fillSheet()}
@@ -249,10 +282,13 @@ document.addEventListener('click',e=>{
   if(b.dataset.tick){e.stopPropagation();const t=tasks.find(x=>x.id===b.dataset.tick);return save(t.id,t.status==='done'?{status:'todo',doneAt:''}:{status:'done',doneAt:now()})}
   if(b.dataset.g){collapsed[b.dataset.g]=!collapsed[b.dataset.g];return render()}
   if(b.dataset.unq)return delNote(b.dataset.unq);
-  if(b.dataset.choice){e.stopPropagation();return decide(b.dataset.task,b.dataset.choice)}
-  if(b.dataset.to){sendTo=b.dataset.to;document.querySelectorAll('#to button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});return}
+  if(b.dataset.opt){e.stopPropagation();const id=b.dataset.task,t=tasks.find(x=>x.id===id),a=t&&askOf(t);if(!a)return;
+    if(a.multi){const s=picks[id]||(picks[id]=[]),i=s.indexOf(b.dataset.opt);i<0?s.push(b.dataset.opt):s.splice(i,1);render();if(openId)fillSheet();return}
+    b.classList.add('on');b.closest('.opts').querySelectorAll('.opt').forEach(o=>{if(o!==b)o.style.opacity='.45'});setTimeout(()=>decide(id,b.dataset.opt),260);return}
+  if(b.dataset.submit){e.stopPropagation();const s=picks[b.dataset.submit];if(s&&s.length)decide(b.dataset.submit,s.join(', '));return}
+  if(b.dataset.othersend){e.stopPropagation();const inp=b.parentNode.querySelector('input'),v=inp.value.trim();if(v)decide(b.dataset.othersend,v);return}
   if(b.id==='login'){location.href=CFG.auth+'/login?return='+encodeURIComponent(location.origin+location.pathname);return}
-  if(b.dataset.k&&openId){const v=b.dataset.v;return save(openId,b.dataset.k==='pri'?{pri:+v}:b.dataset.k==='status'?{status:v,doneAt:v==='done'?now():''}:{[b.dataset.k]:v})}
+  if(b.dataset.k&&openId){const v=b.dataset.v;const cur=tasks.find(x=>x.id===openId);if(b.dataset.k==='owner'&&v==='ai'&&isAi(cur&&cur.owner))return;return save(openId,b.dataset.k==='pri'?{pri:+v}:b.dataset.k==='status'?{status:v,doneAt:v==='done'?now():''}:{[b.dataset.k]:v})}
   if(b.id==='qsend'){const v=$('#qin').value.trim();if(v){$('#qin').value='';$('#qin').style.height='';addNote(v)}return}
   if(b.id==='sQsend'){const v=$('#sQ').value.trim();if(v&&openId){$('#sQ').value='';$('#sQ').style.height='';addNote(v,openId)}return}
   if(b.id==='sClose'||b.id==='sTop')return closeSheet();
@@ -261,6 +297,11 @@ document.addEventListener('click',e=>{
   if(b.id==='back'&&e.target===b)return closeSheet();
   if(b.classList.contains('row'))return openSheet(b.dataset.id);
 });
+// liquid press: the glass dips and a light follows the finger; works on iOS where :active barely fires
+const pressEl=e=>e.target.closest&&e.target.closest('button,.row,.gh');
+document.addEventListener('pointerdown',e=>{const el=pressEl(e);if(!el||el.disabled)return;if(!el.classList.contains('lq')&&!el.classList.contains('tick'))el.classList.add('lq');const r=el.getBoundingClientRect();el.style.setProperty('--x',(e.clientX-r.left)+'px');el.style.setProperty('--y',(e.clientY-r.top)+'px');el.classList.add('pressed');
+  const up=()=>{setTimeout(()=>el.classList.remove('pressed'),60);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)},{passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.other){const v=e.target.value.trim();if(v)decide(e.target.dataset.other,v)}});
 document.addEventListener('input',e=>{if(e.target.matches('.compose textarea')){e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight+2,160)+'px'}});
 document.addEventListener('focusout',e=>{if(openId&&(e.target.id==='sTitle'||e.target.id==='sNotes'))commitSheet()});
 $('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#addin').value.trim();if(v){$('#addin').value='';addTask(v)}});
