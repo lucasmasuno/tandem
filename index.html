@@ -118,6 +118,7 @@ body.lock{overflow:hidden}
 .answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+.seg .badge{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:8px;font-size:11px;line-height:16px;background:var(--ink);color:var(--wbg);font-weight:600}
 </style></head>
 <body>
 <div class="wall"></div>
@@ -182,7 +183,12 @@ function render(){
   const pending=q.filter(n=>n.by==='me'&&n.state==='queued');
   const replies=q.filter(n=>n.by!=='me').slice(0,3);
   $('#qcount').textContent=pending.length?pending.length+' waiting':'All answered';
-  $('#asks').innerHTML=tasks.filter(t=>ofBoard(t)&&askOf(t)&&!t.decision&&t.status!=='done').sort((a,b)=>(a.pri||2)-(b.pri||2)).map(t=>`<section class="ask glass">${askBlock(t,true)}</section>`).join('');
+  // Questions from EVERY board sit at the top (a decision on the other tab must not hide); tabs show counts.
+  const open=t=>askOf(t)&&!t.decision&&t.status!=='done';
+  const BN={personal:'Personal',hachi:'Hachi'};
+  $('#asks').innerHTML=tasks.filter(open).sort((a,b)=>(ofBoard(b)-ofBoard(a))||((a.pri||2)-(b.pri||2))).map(t=>`<section class="ask glass">${ofBoard(t)?'':`<div class="from">${BN[t.board||'personal']||esc(t.board)}</div>`}${askBlock(t,true)}</section>`).join('');
+  document.querySelectorAll('#seg button').forEach(b=>{const n=tasks.filter(t=>open(t)&&(t.board||'personal')===b.dataset.b).length;
+    b.innerHTML=(BN[b.dataset.b]||b.dataset.b)+(n?` <span class="badge">${n}</span>`:'')});
   const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
   $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(loadImgs,0);
   // groups
