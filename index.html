@@ -102,6 +102,7 @@ body.lock{overflow:hidden}
 .ask{padding:12px 12px 10px;margin:0 0 12px}.sheet .ask{padding:0;margin:4px 0 0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .ask .from{font-size:12px;font-weight:500;color:var(--ink2);margin:0 2px 2px;display:flex;gap:8px}.ask .from em{font-style:normal;margin-left:auto;color:var(--ink3);font-weight:500}
 .ask .q{font:600 17px/1.3 var(--f);margin:2px 2px 12px}
+.rel{margin:-4px 2px 12px;font-size:13px;line-height:1.4;color:var(--ink2)}.rel p{margin:0 0 6px}.rel .chips{display:flex;flex-wrap:wrap;gap:6px}.rel .prn{margin:4px 0 0;white-space:pre-line}
 .opts{display:flex;flex-direction:column;gap:6px}
 .opt{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:14px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);font:inherit;cursor:pointer;box-shadow:inset 0 1px 0 var(--edge),0 2px 10px var(--rim)}
 .opt b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500}.opt span{display:block;font-size:13px;line-height:1.35;color:var(--ink2);margin-top:3px}
@@ -378,6 +379,20 @@ function askOf(t){
   if(Array.isArray(t.choices)&&t.choices.length)return{q:t.title,multi:false,options:t.choices.map(c=>({label:String(c)}))};
   return null}
 let picks={};
+// merge questions: links to the code changes on GitHub plus short release notes (changeNote, else the PR's own title and first lines)
+const prInfo={};
+function prsOf(t){const m=Array.isArray(t.merge)?t.merge:t.link?[t.link]:[];return m.map(String).filter(u=>/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(u))}
+function relBlock(t,a){
+  if(!a.options.some(o=>/^merge\b/i.test(o.label)))return'';
+  const prs=prsOf(t);if(!prs.length&&!t.changeNote)return'';
+  const notes=t.changeNote?'':prs.map(u=>{const i=prInfo[u];if(i===undefined){prInfo[u]=null;loadPr(u)}return i?`<div class="prn"><b>#${esc(u.match(/\/pull\/(\d+)/)[1])} ${esc(i.title)}</b>${i.body?'\n'+esc(i.body):''}</div>`:''}).join('');
+  return`<div class="rel" data-rel="${esc(t.id)}">${t.changeNote?`<p>${esc(t.changeNote)}</p>`:''}<div class="chips">${prs.map(u=>{const[,repo,n]=u.match(/github\.com\/[^/]+\/([^/]+)\/pull\/(\d+)/);return`<a class="chip" href="${esc(u.replace(/\/(files|commits)?\/?$/,''))}/files" target="_blank" rel="noopener">Code changes · ${esc(repo)} #${n}</a>`}).join('')}</div>${notes}</div>`}
+async function loadPr(u){
+  try{const[,o,r,n]=u.match(/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/),at=await token();
+    const x=await fetch(`https://api.github.com/repos/${o}/${r}/pulls/${n}`,{headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'}});if(!x.ok)return;const j=await x.json();
+    const body=String(j.body||'').split('\n').map(l=>l.replace(/^[#>*\-\s]+/,'').trim()).filter(l=>l&&!/Generated with|Co-Authored-By|^Closes #/i.test(l)).slice(0,4).join('\n');
+    prInfo[u]={title:j.title||'',body};
+    document.querySelectorAll('.rel[data-rel]').forEach(el=>{const t=tasks.find(x=>x.id===el.dataset.rel),q=t&&askOf(t);if(q&&prsOf(t).includes(u))el.outerHTML=relBlock(t,q)})}catch(e){}}
 function askBlock(t,withTitle){
   const a=askOf(t);if(!a)return'';
   if(t.decision)return`<div class="answered">${t.decidedBy&&t.decidedBy!==ME?esc(pname(t.decidedBy)):'You'} answered: <b>${esc(t.decision)}</b></div>`;
@@ -385,7 +400,7 @@ function askBlock(t,withTitle){
   if(!canAnswer(t))return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}<div class="q">${esc(a.q)}</div>${withTitle?vis(t,'t:'+t.id):''}<div class="answered">Waiting on ${esc(waitingOn(t))}</div>`;
   const forLine=f.length&&!f.includes(ME)?`<div class="from">For ${esc(f.map(pname).join(', '))} · you can answer too</div>`:'';
   const sel=picks[t.id]||[];
-  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}${forLine}<div class="q">${esc(a.q)}</div>${withTitle?vis(t,'t:'+t.id):''}<div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label),im=o.image&&String(o.image);
+  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}${forLine}<div class="q">${esc(a.q)}</div>${relBlock(t,a)}${withTitle?vis(t,'t:'+t.id):''}<div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label),im=o.image&&String(o.image);
     const body=`<b>${esc(o.label)}${i===0&&a.options.length>1?'<i>Recommended</i>':''}${a.multi?'<span class="ck"></span>':''}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}`;
     return`<button class="opt lq ${i===0&&a.options.length>1?'rec':''} ${on?'on':''} ${im?'hasimg':''}" data-opt="${esc(o.label)}" data-task="${esc(t.id)}" ${a.multi?`aria-pressed="${on}"`:''}>${im?`<div>${body}</div><span class="othumb" role="button" aria-label="Open picture for ${esc(o.label)}" data-view="o:${esc(t.id)}" data-i="${i}" data-cap="${esc(o.label)}" data-p="${esc(im)}"><img data-src="${esc(im)}" alt=""></span>`:body}</button>`}).join('')}</div>
   <div class="other"><button class="btn ghost lq att" data-attach="other:${esc(t.id)}" aria-label="Answer with an image">＋</button><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
