@@ -224,7 +224,7 @@ a.chip{text-decoration:none}
 <div class="rs" id="rs" role="dialog" aria-modal="true" aria-label="Project result"><div class="pane">
   <div class="top"><b id="rsT">Result</b><button class="btn ghost lq" id="rsX">Close</button></div>
   <div class="doc" id="rsDoc"></div>
-  <div class="fb glass"><textarea id="rsIn" rows="1" placeholder="Feedback on this project…"></textarea><button class="btn lq" id="rsSend">Send</button></div>
+  <div class="fb glass"><button class="btn ghost lq att" data-attach="fb" aria-label="Add image">＋</button><textarea id="rsIn" rows="1" placeholder="Feedback on this project…"></textarea><button class="btn lq" id="rsSend">Send</button></div>
 </div></div>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
@@ -374,7 +374,7 @@ function askBlock(t,withTitle){
   return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}<div class="q">${esc(a.q)}</div>${withTitle?vis(t,'t:'+t.id):''}<div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label),im=o.image&&String(o.image);
     const body=`<b>${esc(o.label)}${i===0&&a.options.length>1?'<i>Recommended</i>':''}${a.multi?'<span class="ck"></span>':''}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}`;
     return`<button class="opt lq ${i===0&&a.options.length>1?'rec':''} ${on?'on':''} ${im?'hasimg':''}" data-opt="${esc(o.label)}" data-task="${esc(t.id)}" ${a.multi?`aria-pressed="${on}"`:''}>${im?`<div>${body}</div><span class="othumb" role="button" aria-label="Open picture for ${esc(o.label)}" data-view="o:${esc(t.id)}" data-i="${i}" data-cap="${esc(o.label)}" data-p="${esc(im)}"><img data-src="${esc(im)}" alt=""></span>`:body}</button>`}).join('')}</div>
-  <div class="other"><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
+  <div class="other"><button class="btn ghost lq att" data-attach="other:${esc(t.id)}" aria-label="Answer with an image">＋</button><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
 function row(t){
   const qn=notes.filter(n=>n.taskId===t.id&&n.by==='me'&&n.state==='queued').length;
   const chips=[askOf(t)&&!t.decision&&t.status!=='done'?'<span class="chip q">Needs your answer</span>':'',t.owner==='me'&&t.status!=='waiting'?'<span class="chip">You</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.pri===3?'<span class="chip">Someday</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',visOf(t).length?`<span class="chip">${visOf(t).length} picture${visOf(t).length>1?'s':''}</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
@@ -438,12 +438,20 @@ async function upload(files){const at=await token();if(!at)return showSignin();c
     const r=await fetch(RAW(p),{method:'PUT',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'},body:JSON.stringify({message:'tandem: image (app)',content:b64,branch:'main'})});
     if(r.ok)paths.push(p)}catch(e){}}
   if(!paths.length)return toast('Upload failed, try again');
+  const n=paths.length+' image'+(paths.length>1?'s':'');
+  if(attachFor.startsWith('other:')){const tid=attachFor.slice(6),inp=document.querySelector(`input[data-other="${CSS.escape(tid)}"]`),v=inp?inp.value.trim():'';if(inp)inp.value='';return decide(tid,v||'See the '+n,paths)}
+  if(attachFor==='fb'){if(!resId)return;const v=$('#rsIn').value.trim();$('#rsIn').value='';addNote(v||'Feedback: see the '+n,resId,paths,{feedback:true});return toast('Feedback sent')}
   const box=attachFor==='task'?$('#sQ'):$('#qin'),text=box.value.trim();box.value='';box.style.height='';
   addNote(text||'Image',attachFor==='task'?openId:'',paths)}
+// paste or drop a picture straight into any message box
+function attachTarget(el){if(!el)return null;if(el.id==='qin')return '';if(el.id==='sQ')return 'task';if(el.id==='rsIn')return 'fb';if(el.dataset&&el.dataset.other)return 'other:'+el.dataset.other;return null}
+document.addEventListener('paste',e=>{const tg=attachTarget(document.activeElement);if(tg===null)return;const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(!fs.length)return;e.preventDefault();attachFor=tg;upload(fs)});
+document.addEventListener('dragover',e=>{if(attachTarget(e.target)!==null)e.preventDefault()});
+document.addEventListener('drop',e=>{const tg=attachTarget(e.target);if(tg===null)return;const fs=[...(e.dataTransfer?.files||[])].filter(f=>f.type.startsWith('image/'));if(!fs.length)return;e.preventDefault();attachFor=tg;upload(fs)});
 // an answer goes back to whoever asked, since they know what each option does
-function decide(taskId,choice){const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
+function decide(taskId,choice,images){const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
   t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();
-  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,state:'queued',createdAt:ts()}});toast('Answered: '+choice)}
+  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,state:'queued',createdAt:ts(),...(images&&images.length?{images}:{})}});toast('Answered: '+choice)}
 // Answer taps update in place (no re-render), so the fill can run; render() later shows the same state.
 function splash(b,on){b.classList.toggle('on',on);b.classList.remove('splash');if(on){void b.offsetWidth;b.classList.add('splash')}}
 function syncPicks(id){const s=picks[id]||[];
