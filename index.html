@@ -412,7 +412,8 @@ function row(t){
 
 // data: one JSON file in the private repo, read and written through the GitHub API
 const API=`https://api.github.com/repos/${CFG.repo}/contents/${CFG.file}`;
-let sha=null,etag=null,boardData={tasks:{},notes:{}},server=boardData,pending=[];
+let sha=null,etag=null,boardData={tasks:{},notes:{}},server=boardData,pending=[],hold=0;
+const oldSha=new Set();   // versions we've already moved past; GitHub can briefly serve one again right after a save
 const tok=()=>{try{return JSON.parse(localStorage.getItem('tandem.gh')||'null')}catch(e){return null}};
 const setTok=t=>localStorage.setItem('tandem.gh',JSON.stringify(t));
 function b64d(x){return new TextDecoder().decode(Uint8Array.from(atob(x.replace(/\n/g,'')),c=>c.charCodeAt(0)))}
@@ -430,12 +431,12 @@ async function gh(method,body,extra={}){
   if(r.status===401){localStorage.removeItem('tandem.gh');showSignin()}
   return r}
 // show the server copy plus every change still being saved, so a refresh mid-save never brings back an answered card
-function apply(d){server=d;if(pending.length){d=structuredClone(d);for(const f of pending)f(d)}boardData=d;tasks=Object.entries(d.tasks||{}).map(([id,v])=>({id,...v}));notes=Object.entries(d.notes||{}).map(([id,v])=>({id,...v}));render();if(openId)fillSheet()}
+function apply(d){server=d;if(hold)return;if(pending.length){d=structuredClone(d);for(const f of pending)f(d)}boardData=d;tasks=Object.entries(d.tasks||{}).map(([id,v])=>({id,...v}));notes=Object.entries(d.notes||{}).map(([id,v])=>({id,...v}));render();if(openId)fillSheet()}
 async function pull(force){
   const r=await gh('GET',null,!force&&etag?{'if-none-match':etag}:{});
   if(r.status===304)return stamp();
   if(!r.ok)throw new Error('read '+r.status);
-  etag=r.headers.get('etag');const j=await r.json();sha=j.sha;apply(JSON.parse(b64d(j.content)));stamp()}
+  const j=await r.json();if(oldSha.has(j.sha))return stamp();if(sha&&sha!==j.sha)oldSha.add(sha);etag=r.headers.get('etag');sha=j.sha;apply(JSON.parse(b64d(j.content)));stamp()}
 function stamp(){$('#sync').textContent='Synced with GitHub · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
 // every change: fetch latest, apply, commit; on a conflict (someone else saved first) redo on the new copy
 let chain=Promise.resolve();
@@ -445,7 +446,7 @@ function change(msg,fn){
   chain=chain.then(async()=>{for(let i=0;i<4;i++){
       await pull(true);const d=structuredClone(server);fn(d);
       const r=await gh('PUT',{message:`tandem: ${msg} (app)`,content:b64e(JSON.stringify(d,null,1)+'\n'),sha,branch:'main'});
-      if(r.ok){const j=await r.json();sha=j.content.sha;etag=null;return done(d)}
+      if(r.ok){const j=await r.json();oldSha.add(sha);sha=j.content.sha;etag=null;return done(d)}
       if(r.status!==409&&r.status!==422)break}
     done();toast('Not saved, try again')}).catch(e=>{done();if(e.code!=='auth')toast('Not saved, try again')});
   return chain}
@@ -531,9 +532,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.opt){e.stopPropagation();const id=b.dataset.task,t=tasks.find(x=>x.id===id),a=t&&askOf(t);if(!a)return;
     if(a.multi){const s=picks[id]||(picks[id]=[]),i=s.indexOf(b.dataset.opt);i<0?s.push(b.dataset.opt):s.splice(i,1);syncPicks(id);return}
     if(b.closest('.opts').classList.contains('picked'))return;
-    splash(b,true);b.closest('.opts').classList.add('picked');
+    splash(b,true);b.closest('.opts').classList.add('picked');hold++;   // no redraws while the card plays out, or a refresh would bring it back
     const slow=!matchMedia('(prefers-reduced-motion:reduce)').matches,card=b.closest('.ask');
-    setTimeout(()=>{if(slow&&card)drain(card);setTimeout(()=>decide(id,b.dataset.opt),slow?380:0)},slow?420:150);return}
+    setTimeout(()=>{if(slow&&card)drain(card);setTimeout(()=>{hold--;decide(id,b.dataset.opt)},slow?380:0)},slow?420:150);return}
   if(b.dataset.submit){e.stopPropagation();const s=picks[b.dataset.submit];if(s&&s.length)decide(b.dataset.submit,s.join(', '));return}
   if(b.dataset.othersend){e.stopPropagation();const inp=b.parentNode.querySelector('input'),v=inp.value.trim();if(v)decide(b.dataset.othersend,v);return}
   if(b.dataset.attach!==undefined){attachFor=b.dataset.attach;$('#file').value='';$('#file').click();return}
