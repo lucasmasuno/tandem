@@ -397,7 +397,7 @@ function row(t){
 
 // data: one JSON file in the private repo, read and written through the GitHub API
 const API=`https://api.github.com/repos/${CFG.repo}/contents/${CFG.file}`;
-let sha=null,etag=null,boardData={tasks:{},notes:{}};
+let sha=null,etag=null,boardData={tasks:{},notes:{}},server=boardData,pending=[];
 const tok=()=>{try{return JSON.parse(localStorage.getItem('tandem.gh')||'null')}catch(e){return null}};
 const setTok=t=>localStorage.setItem('tandem.gh',JSON.stringify(t));
 function b64d(x){return new TextDecoder().decode(Uint8Array.from(atob(x.replace(/\n/g,'')),c=>c.charCodeAt(0)))}
@@ -414,7 +414,8 @@ async function gh(method,body,extra={}){
   const r=await fetch(API+(method==='GET'?'?ref=main':''),{method,cache:'no-store',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json',...extra},body:body&&JSON.stringify(body)});
   if(r.status===401){localStorage.removeItem('tandem.gh');showSignin()}
   return r}
-function apply(d){boardData=d;tasks=Object.entries(d.tasks||{}).map(([id,v])=>({id,...v}));notes=Object.entries(d.notes||{}).map(([id,v])=>({id,...v}));render();if(openId)fillSheet()}
+// show the server copy plus every change still being saved, so a refresh mid-save never brings back an answered card
+function apply(d){server=d;if(pending.length){d=structuredClone(d);for(const f of pending)f(d)}boardData=d;tasks=Object.entries(d.tasks||{}).map(([id,v])=>({id,...v}));notes=Object.entries(d.notes||{}).map(([id,v])=>({id,...v}));render();if(openId)fillSheet()}
 async function pull(force){
   const r=await gh('GET',null,!force&&etag?{'if-none-match':etag}:{});
   if(r.status===304)return stamp();
@@ -424,13 +425,14 @@ function stamp(){$('#sync').textContent='Synced with GitHub · '+new Date().toLo
 // every change: fetch latest, apply, commit; on a conflict (someone else saved first) redo on the new copy
 let chain=Promise.resolve();
 function change(msg,fn){
-  {const c=structuredClone(boardData);fn(c);apply(c)}   // show it at once
+  pending.push(fn);apply(server);   // show it at once
+  const done=d=>{const k=pending.indexOf(fn);if(k>=0)pending.splice(k,1);apply(d||server)};
   chain=chain.then(async()=>{for(let i=0;i<4;i++){
-      await pull(true);const d=structuredClone(boardData);fn(d);
+      await pull(true);const d=structuredClone(server);fn(d);
       const r=await gh('PUT',{message:`tandem: ${msg} (app)`,content:b64e(JSON.stringify(d,null,1)+'\n'),sha,branch:'main'});
-      if(r.ok){const j=await r.json();sha=j.content.sha;etag=null;apply(d);return}
+      if(r.ok){const j=await r.json();sha=j.content.sha;etag=null;return done(d)}
       if(r.status!==409&&r.status!==422)break}
-    toast('Not saved, try again')}).catch(e=>{if(e.code!=='auth')toast('Not saved, try again')});
+    done();toast('Not saved, try again')}).catch(e=>{done();if(e.code!=='auth')toast('Not saved, try again')});
   return chain}
 const ts=()=>now();
 const nid=p=>p+'-'+Date.now()+Math.random().toString(36).slice(2,3);
@@ -568,7 +570,7 @@ render();
   if(!tok())return showSignin();
   token().then(at=>at&&fetch('https://api.github.com/user',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'}})).then(r=>r&&r.ok&&r.json()).then(j=>{if(j&&j.login&&j.login!==ME){ME=j.login;localStorage.setItem('tandem.me',ME);render();if(openId)fillSheet()}}).catch(()=>{});
   try{await pull(true)}catch(e){if(e.code!=='auth')$('#sync').textContent="Can't reach GitHub right now. Retrying…"}
-  setInterval(()=>{if(!document.hidden&&tok())pull().catch(()=>{})},15000);
+  setInterval(()=>{if(!document.hidden&&tok()&&!pending.length)pull().catch(()=>{})},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok())pull().catch(()=>{})});
 })();
 }
