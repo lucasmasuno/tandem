@@ -178,6 +178,11 @@ a.chip{text-decoration:none}
 .doc h1{font:700 22px/1.25 var(--f);margin:6px 0 4px}.doc h2{font:600 16px/1.3 var(--f);margin:20px 0 6px}
 .doc p,.doc li{font-size:15px;line-height:1.5}.doc ul{padding-left:20px;margin:6px 0}.doc li{margin:4px 0}
 .doc .meta{font-size:13px;color:var(--ink2)}.doc a{color:var(--ink);text-underline-offset:2px}
+.doc .tbl{overflow-x:auto;margin:10px 0;border-radius:12px;background:var(--glass2)}
+.doc table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.35}
+.doc th,.doc td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(127,127,127,.18)}
+.doc th{font-weight:600;white-space:nowrap}
+.doc tbody tr:last-child td{border-bottom:0}
 .doc figure{margin:8px 0}.doc figure button{border:0;padding:0;background:none;display:block;width:100%;cursor:zoom-in}
 .doc figure img{width:100%;max-height:220px;object-fit:contain;border-radius:14px;background:var(--glass2)}
 .doc figcaption{font-size:12px;color:var(--ink2);margin-top:4px}
@@ -352,8 +357,16 @@ function mdInline(t){return esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').repla
 function md(src){
   const out=[];let list=false,strip=false,h1=false,i=0;const lines=src.split('\n');
   const close=()=>{if(list){out.push('</ul>');list=false}};
-  for(const l of lines){
+  const cells=r=>r.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+  const sep=r=>/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(r||'');
+  for(let k=0;k<lines.length;k++){const l=lines[k];
     let m;
+    if(/^\s*\|/.test(l)&&sep(lines[k+1])){close();if(strip){out.push('</div>');strip=false}
+      const al=cells(lines[k+1]).map(c=>/:$/.test(c)?(/^:/.test(c)?'center':'right'):'');
+      const td=(t,c,j)=>`<${t}${al[j]?` style="text-align:${al[j]}"`:''}>${mdInline(c)}</${t}>`;
+      let h=`<div class="tbl"><table><thead><tr>${cells(l).map((c,j)=>td('th',c,j)).join('')}</tr></thead><tbody>`;
+      k+=2;while(k<lines.length&&/^\s*\|/.test(lines[k])){h+=`<tr>${cells(lines[k]).map((c,j)=>td('td',c,j)).join('')}</tr>`;k++}
+      k--;out.push(h+'</tbody></table></div>');continue}
     if(m=l.match(/^!\[([^\]]*)\]\(\.\.\/\.\.\/([^)\s]+)\)/)){close();const p=m[2],cap=m[1]==='picture'?'':m[1];
       if(!strip){out.push('<div class="vis">');strip=true}
       out.push(`<button data-view="res" data-i="${i++}" data-cap="${esc(cap)}" data-p="${esc(p)}" aria-label="Open picture${cap?': '+esc(cap):''}"><img data-src="${esc(p)}" alt="">${cap?`<em>${esc(cap)}</em>`:''}</button>`);continue}
