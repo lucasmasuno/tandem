@@ -147,6 +147,10 @@ body.lock{overflow:hidden}
 .lb .nav:disabled{opacity:.25}
 .earlier{margin:4px 2px 0}.earlier summary{font-size:13px;color:var(--ink3);cursor:pointer;list-style:none;padding:4px 0}.earlier summary::-webkit-details-marker{display:none}.earlier summary::before{content:'› ';display:inline-block;transition:transform .2s}.earlier[open] summary::before{transform:rotate(90deg)}
 .answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
+/* Flow v2: flag a question for Steering (icon only), its meta line, the Steering view */
+.flag{float:right;width:32px;height:32px;margin:-4px -4px 0 8px;border-radius:999px;border:0;background:none;color:var(--ink3);font-size:17px;line-height:32px;cursor:pointer}.flag.on{color:var(--block)}
+.ask .meta{margin:-8px 2px 10px}.ask .ctx{font-size:13px;color:var(--ink2);margin:-6px 2px 10px}
+.steer .acts{display:flex;justify-content:flex-end;margin-top:8px}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
 /* Projects view: project -> milestones -> tasks, with what each waits on and the usage left */
@@ -198,7 +202,7 @@ a.chip{text-decoration:none}
   <section class="card glass signin" id="signin"><p>Sign in with GitHub to open your board.</p><button class="btn lq" id="login">Sign in with GitHub</button></section>
   <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button></div>
 
-  <div class="seg glass mini" id="view" hidden><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button></div>
+  <div class="seg glass mini" id="view" hidden><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button><button class="lq" data-vw="steering">Steering</button></div>
   <div id="asks"></div>
   <div id="projects"></div>
   <section class="card glass" id="queue">
@@ -277,18 +281,21 @@ function render(){
   $('#qcount').textContent=pending.length?pending.length+' waiting':'All answered';
   // Questions from EVERY board sit at the top (a decision on the other tab must not hide); tabs show counts.
   const open=t=>askOf(t)&&(!t.decision||t.status==='someday')&&t.status!=='done';
+  const steer=tasks.filter(t=>t.steering&&open(t));
   const BN={personal:'Personal',hachi:'Hachi'};
-  $('#asks').innerHTML=tasks.filter(open).sort((a,b)=>(canAnswer(b)-canAnswer(a))||(ofBoard(b)-ofBoard(a))||((a.pri||2)-(b.pri||2))).map(t=>`<section class="ask glass">${ofBoard(t)?'':`<div class="from">${BN[t.board||'personal']||esc(t.board)}</div>`}${askBlock(t,true)}</section>`).join('');
-  document.querySelectorAll('#seg button').forEach(b=>{const n=tasks.filter(t=>open(t)&&canAnswer(t)&&(t.board||'personal')===b.dataset.b).length;
+  $('#asks').innerHTML=tasks.filter(t=>open(t)&&!t.steering).sort((a,b)=>(canAnswer(b)-canAnswer(a))||(ofBoard(b)-ofBoard(a))||((a.pri||2)-(b.pri||2))).map(t=>`<section class="ask glass">${flagBtn(t)}${ofBoard(t)?'':`<div class="from">${BN[t.board||'personal']||esc(t.board)}</div>`}${askBlock(t,true)}</section>`).join('');
+  document.querySelectorAll('#seg button').forEach(b=>{const n=tasks.filter(t=>open(t)&&!t.steering&&canAnswer(t)&&(t.board||'personal')===b.dataset.b).length;
     b.innerHTML=(BN[b.dataset.b]||b.dataset.b)+(n?` <span class="badge">${n}</span>`:'')});
   const line=n=>{const t=n.taskId&&tasks.find(x=>x.id===n.taskId);return `<li><span class="who ${who(n)[1]}">${who(n)[0]}</span><span class="t">${esc(n.text)}${imgs(n)}<span class="m">${t?'On “'+esc(t.title)+'” · ':''}${ago(n.createdAt)}${state(n)}</span></span>${n.by==='me'&&n.state==='queued'&&(isOwner()||!n.who||n.who===ME)?`<button data-unq="${esc(n.id)}" aria-label="Remove note">×</button>`:''}</li>`};
   $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(()=>loadImgs(),0);
   // projects view (only on boards that have project cards)
+  // Steering: questions parked with the flag, from every board, until decided together or returned
   const hasProj=tasks.some(t=>ofBoard(t)&&t.kind==='project');
-  $('#view').hidden=!hasProj;
-  const pv=hasProj&&view==='projects';
-  document.querySelectorAll('#view button').forEach(b=>{b.classList.toggle('on',b.dataset.vw===(pv?'projects':'list'));b.setAttribute('aria-pressed',b.dataset.vw===(pv?'projects':'list'))});
-  $('#projects').innerHTML=pv?projects():'';$('#groups').hidden=pv;
+  $('#view').hidden=!hasProj&&!steer.length;
+  const vw=view==='steering'&&(hasProj||steer.length)?'steering':hasProj&&view==='projects'?'projects':'list',pv=vw!=='list';
+  document.querySelectorAll('#view button').forEach(b=>{b.hidden=b.dataset.vw==='projects'&&!hasProj;b.classList.toggle('on',b.dataset.vw===vw);b.setAttribute('aria-pressed',b.dataset.vw===vw);
+    if(b.dataset.vw==='steering')b.innerHTML='Steering'+(steer.length?` <span class="badge">${steer.length}</span>`:'')});
+  $('#projects').innerHTML=vw==='projects'?projects():vw==='steering'?steering(steer,BN):'';$('#groups').hidden=pv;$('#asks').hidden=vw==='steering';
   if(pv)return;
   // groups
   const list=tasks.filter(ofBoard);
@@ -348,7 +355,7 @@ function projects(){
       const nx=kids.filter(t=>(t.status==='todo'||t.status==='doing')&&!waits(t).length&&!live(t)).sort((a,b)=>reach(b.id).size-reach(a.id).size||(a.pri||2)-(b.pri||2))[0];
       if(nx)body+=`<div class="next">Next up: <b>${esc(short(nx))}</b>${reach(nx.id).size?` · unblocks ${reach(nx.id).size}`:''}</div>`;
     }
-    return`<section class="proj glass"><div class="ph" data-pg="${esc(p.id)}" role="button" tabindex="0" aria-expanded="${!shut}">${p.slug?`<button class="btn ghost lq res" data-res="${esc(p.id)}">Result</button>`:''}<div class="pt">${esc(short(p).replace(/^Project:\s*/,'').replace(/^./,c=>c.toUpperCase()))}<span>${shut?'›':'⌄'}</span></div><div class="sub">${sub}</div>${bar}</div>${body}</section>`}).join('');
+    return`<section class="proj glass"><div class="ph" data-pg="${esc(p.id)}" role="button" tabindex="0" aria-expanded="${!shut}">${p.slug?`<button class="btn ghost lq res" data-res="${esc(p.id)}">Result</button>`:''}<div class="pt">${esc(short(p).replace(/^Project:\s*/,'').replace(/^./,c=>c.toUpperCase()))}${p.phase?` <span class="chip">${esc(p.phase)}</span>`:''}<span>${shut?'›':'⌄'}</span></div><div class="sub">${sub}</div>${bar}</div>${body}</section>`}).join('');
 }
 // ---- a project's result page: projects/<slug>/RESULT.md, rebuilt by project-sync; feedback goes back as a note ----
 let resId=null;
@@ -422,10 +429,19 @@ function askBlock(t,withTitle){
   if(!canAnswer(t))return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}<div class="q">${esc(a.q)}</div>${withTitle?vis(t,'t:'+t.id):''}<div class="answered">Waiting on ${esc(waitingOn(t))}</div>`;
   const forLine=f.length&&!f.includes(ME)?`<div class="from">For ${esc(f.map(pname).join(', '))} · you can answer too</div>`:'';
   const sel=picks[t.id]||[];
-  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}${forLine}<div class="q">${esc(a.q)}</div>${relBlock(t,a)}${withTitle?vis(t,'t:'+t.id):''}<div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label),im=o.image&&String(o.image);
+  const m=t.ask||{},meta=[...(Array.isArray(m.role)?m.role:[]),m.size,m.door].filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join('');
+  return`${withTitle&&a.q!==t.title?`<div class="from">${esc(t.title)}</div>`:''}${forLine}<div class="q">${esc(a.q)}</div>${meta?`<div class="chips meta">${meta}</div>`:''}${m.ctx?`<div class="ctx">${esc(m.ctx)}</div>`:''}${relBlock(t,a)}${withTitle?vis(t,'t:'+t.id):''}<div class="opts">${a.options.map((o,i)=>{const on=sel.includes(o.label),im=o.image&&String(o.image);
     const body=`<b>${esc(o.label)}${i===0&&a.options.length>1&&!a.plain?'<i>Recommended</i>':''}${a.multi?'<span class="ck"></span>':''}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}`;
     return`<button class="opt lq ${i===0&&a.options.length>1&&!a.plain?'rec':''} ${on?'on':''} ${im?'hasimg':''}" data-opt="${esc(o.label)}" data-task="${esc(t.id)}" ${a.multi?`aria-pressed="${on}"`:''}>${im?`<div>${body}</div><span class="othumb" role="button" aria-label="Open picture for ${esc(o.label)}" data-view="o:${esc(t.id)}" data-i="${i}" data-cap="${esc(o.label)}" data-p="${esc(im)}"><img data-src="${esc(im)}" alt=""></span>`:body}</button>`}).join('')}</div>
   ${a.plain?'':`<div class="other"><button class="btn ghost lq att" data-attach="other:${esc(t.id)}" aria-label="Answer with an image">＋</button><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>`}${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
+function flagBtn(t){if(t.status==='someday'||!canAnswer(t))return'';const on=!!t.steering;
+  return`<button class="flag ${on?'on':''}" data-flag="${esc(t.id)}" aria-pressed="${on}" aria-label="${on?'Unflag':'Flag for Steering'}" title="${on?'Unflag':'Flag for Steering'}">⚑</button>`}
+function steering(list,BN){
+  if(!list.length)return'<section class="group glass"><div class="empty">Nothing parked.</div></section>';
+  return list.sort((a,b)=>(a.steering<b.steering?-1:1)).map(t=>`<section class="ask glass steer">${flagBtn(t)}<div class="from">${esc(BN[t.board||'personal']||t.board)}<em>Decide together</em></div>${askBlock(t,true)}<div class="acts"><button class="btn ghost lq" data-ret="${esc(t.id)}">Return to owner</button></div></section>`).join('')}
+function flag(id,on){change((on?'flag ':'unflag ')+id,d=>{const t=d.tasks[id];if(!t)return;if(on)t.steering=ts();else delete t.steering;t.updatedAt=ts()});toast(on?'Parked on Steering':'Back in your questions')}
+function giveBack(id){const n=nid('n');change('return '+id,d=>{const t=d.tasks[id];if(!t)return;delete t.steering;t.updatedAt=ts();const to=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
+  d.notes[n]={text:'Returned from Steering: decide this one yourself, or ask again.',taskId:id,board:t.board||'personal',by:'me',to,state:'queued',createdAt:ts(),...(ME?{who:ME}:{})}});toast('Returned to owner')}
 function row(t){
   const qn=notes.filter(n=>n.taskId===t.id&&n.by==='me'&&n.state==='queued').length;
   const chips=[askOf(t)&&!t.decision&&t.status!=='done'?(canAnswer(t)?'<span class="chip q">Needs your answer</span>':`<span class="chip">Waiting on ${esc(waitingOn(t))}</span>`):'',t.owner==='me'&&t.status!=='waiting'?'<span class="chip">You</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.status==='someday'?`<span class="chip">Asks again ${new Date(Math.max(sdNext(t),Date.now())).toLocaleDateString([],{month:'short',day:'numeric'})}${(t.someday||{}).snoozes?` · put off ${t.someday.snoozes}×`:''}</span>`:t.pri>=3?'<span class="chip">Low</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',visSplit(t)[0].length?`<span class="chip">${visSplit(t)[0].length} picture${visSplit(t)[0].length>1?'s':''}</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
@@ -512,8 +528,8 @@ function somedayAnswer(taskId,choice){change('someday '+taskId,d=>{const t=d.tas
   t.someday=sd;t.updatedAt=at;delete t.decision;delete t.claim});
   toast(choice==='Later'?'Asks again later, less often':choice==='Drop'?'Dropped':'Back on the to-do list')}
 function decide(taskId,choice,images){const st=tasks.find(x=>x.id===taskId);if(st&&st.status==='someday')return somedayAnswer(taskId,choice);const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
-  t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();if(ME)t.decidedBy=ME;
-  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,state:'queued',createdAt:ts(),...(ME?{who:ME}:{}),...(images&&images.length?{images}:{})}});toast('Answered: '+choice)}
+  const sg=!!t.steering;delete t.steering;t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();if(ME)t.decidedBy=ME;
+  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,...(sg?{steering:true}:{}),state:'queued',createdAt:ts(),...(ME?{who:ME}:{}),...(images&&images.length?{images}:{})}});toast('Answered: '+choice)}
 // Answer taps update in place (no re-render), so the fill can run; render() later shows the same state.
 function splash(b,on){b.classList.toggle('on',on);b.classList.remove('splash');if(on){void b.offsetWidth;b.classList.add('splash')}}
 function syncPicks(id){const s=picks[id]||[];
@@ -559,6 +575,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.tick){e.stopPropagation();const t=tasks.find(x=>x.id===b.dataset.tick);return save(t.id,t.status==='done'?{status:'todo',doneAt:''}:{status:'done',doneAt:now()})}
   if(b.dataset.g){collapsed[b.dataset.g]=!collapsed[b.dataset.g];return render()}
   if(b.dataset.unq)return delNote(b.dataset.unq);
+  if(b.dataset.flag){e.stopPropagation();const t=tasks.find(x=>x.id===b.dataset.flag);return t&&flag(t.id,!t.steering)}
+  if(b.dataset.ret){e.stopPropagation();return giveBack(b.dataset.ret)}
   if(b.dataset.opt){e.stopPropagation();const id=b.dataset.task,t=tasks.find(x=>x.id===id),a=t&&askOf(t);if(!a)return;
     if(a.multi){const s=picks[id]||(picks[id]=[]),i=s.indexOf(b.dataset.opt);i<0?s.push(b.dataset.opt):s.splice(i,1);syncPicks(id);return}
     if(b.closest('.opts').classList.contains('picked'))return;
