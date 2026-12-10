@@ -1,3 +1,4 @@
 .DS_Store
 auth/.wrangler/
 node_modules/
+test/out/

@@ -1,0 +1,153 @@
+{
+ "meta": {
+  "capacity": {
+   "at": 0
+  }
+ },
+ "tasks": {
+  "p-demo": {
+   "title": "[Demo] Project: sample project",
+   "kind": "project",
+   "status": "doing",
+   "owner": "ai",
+   "pri": 1,
+   "slug": "demo-project",
+   "phase": "look",
+   "resultAt": "2026-12-09T05:00:26.000Z",
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "q-a": {
+   "title": "[Demo M1.1] Pick a layout",
+   "project": "p-demo",
+   "status": "waiting",
+   "owner": "me",
+   "askedBy": "claude",
+   "pri": 2,
+   "ask": {
+    "q": "Which layout should the card use?",
+    "role": [
+     "ux"
+    ],
+    "size": "S",
+    "door": "two-way",
+    "ctx": "Sample question; answers stay in memory",
+    "options": [
+     {
+      "label": "Compact",
+      "desc": "One line per item"
+     },
+     {
+      "label": "Roomy",
+      "desc": "Two lines per item"
+     }
+    ]
+   },
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "q-b": {
+   "title": "[Demo M1.2] Name the setting",
+   "project": "p-demo",
+   "status": "waiting",
+   "owner": "me",
+   "askedBy": "claude",
+   "pri": 2,
+   "ask": {
+    "q": "What should the setting be called?",
+    "role": [
+     "ux"
+    ],
+    "size": "S",
+    "door": "two-way",
+    "options": [
+     {
+      "label": "Quiet hours",
+      "desc": "Plain words"
+     },
+     {
+      "label": "Do not disturb",
+      "desc": "Familiar phrase"
+     }
+    ]
+   },
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-doing": {
+   "title": "[Demo M1.3] Build the card",
+   "project": "p-demo",
+   "status": "doing",
+   "owner": "ai",
+   "pri": 2,
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-todo1": {
+   "title": "Sample urgent task",
+   "status": "todo",
+   "owner": "ai",
+   "pri": 1,
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-todo2": {
+   "title": "Sample normal task",
+   "status": "todo",
+   "owner": "me",
+   "pri": 2,
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-low": {
+   "title": "Sample low task",
+   "status": "todo",
+   "owner": "ai",
+   "pri": 3,
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-some": {
+   "title": "Sample someday idea",
+   "status": "someday",
+   "owner": "ai",
+   "pri": 4,
+   "someday": {
+    "nextAsk": "2026-12-19T05:00:26.000Z",
+    "snoozes": 1,
+    "owner": "ai"
+   },
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-done": {
+   "title": "Sample finished task",
+   "status": "done",
+   "owner": "ai",
+   "pri": 2,
+   "doneAt": "2026-12-08T05:00:26.000Z",
+   "project": "p-demo",
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z",
+   "board": "hachi"
+  },
+  "t-personal": {
+   "title": "Sample personal task",
+   "board": "personal",
+   "status": "todo",
+   "owner": "me",
+   "pri": 2,
+   "createdAt": "2026-12-07T05:00:26.000Z",
+   "updatedAt": "2026-12-09T05:00:26.000Z"
+  }
+ },
+ "notes": {}
+}
