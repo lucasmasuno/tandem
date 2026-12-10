@@ -213,7 +213,7 @@ a.chip{text-decoration:none}
   <div class="top"><h1>Tandem</h1></div>
   <div class="sync" id="sync">Connecting…</div>
   <section class="card glass signin" id="signin"><p class="why" id="sWhy" hidden></p><p id="sMsg">Sign in with GitHub to open your board.</p><div class="acts"><a class="btn lq" id="sInvite" hidden target="_blank" rel="noopener">Open my invite on GitHub</a><button class="btn lq" id="login">Sign in with GitHub</button></div></section>
-  <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button></div>
+  <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button><button class="lq" data-b="work" hidden>Work</button></div>
 
   <div class="seg glass mini" id="view" hidden><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button><button class="lq" data-vw="steering">Steering</button></div>
   <div id="asks"></div>
@@ -260,7 +260,9 @@ a.chip{text-decoration:none}
 
 <script>
 {
-const CFG={repo:'lucasmasuno/tasks',file:'data/board.json',auth:'https://tandem-auth.lucasmasuno.workers.dev'};
+const CFG={repo:'lucasmasuno/tasks',file:'data/board.json',auth:'https://tandem-auth.lucasmasuno.workers.dev',
+  // Work board: only on the work Mac, served by its local helper while Claude is open there (it uses the work GitHub account)
+  local:'http://127.0.0.1:48761'};
 const PREVIEW=/\/preview\/?$/.test(location.pathname.replace(/index\.html$/,''));if(PREVIEW){CFG.file='data/uat-board.json';document.documentElement.classList.add('preview')}
 const STATUS=[['waiting','Waiting on you','var(--wait)'],['todo','To do','color-mix(in srgb,var(--ink) 35%,transparent)'],['doing','In progress','var(--tint)'],['blocked','Blocked','var(--block)'],['someday','Someday','color-mix(in srgb,var(--ink) 18%,transparent)'],['done','Done','var(--done)']];
 const OWNERS=[['me','Me'],['ai','Assistant']];
@@ -273,6 +275,7 @@ const ago=iso=>{const s=(Date.now()-Date.parse(iso))/1000;if(!(s>=0))return'';if
 let db=null,tasks=[],notes=[],board='personal',openId=null,collapsed={done:true};
 let view='list';
 try{board=localStorage.getItem('tasks.board')||'personal';view=localStorage.getItem('tasks.view')||'list'}catch(e){}
+let wantWork=board==='work',workOn=false,gen=0;if(wantWork)board='personal';   // Work opens only once its helper answers
 
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)}
 // people: the owner (repo owner) decides everything; others decide the questions asked --for them (context/FRAMEWORK.md)
@@ -302,7 +305,7 @@ function render(){
   // Questions from EVERY board sit at the top (a decision on the other tab must not hide); tabs show counts.
   const open=t=>askOf(t)&&(!t.decision||t.status==='someday')&&t.status!=='done';
   const steer=tasks.filter(t=>t.steering&&open(t));
-  const BN={personal:'Personal',hachi:'Hachi'};
+  const BN={personal:'Personal',hachi:'Hachi',work:'Work'};
   $('#asks').innerHTML=tasks.filter(t=>open(t)&&!t.steering).sort((a,b)=>(canAnswer(b)-canAnswer(a))||(ofBoard(b)-ofBoard(a))||((a.pri||2)-(b.pri||2))).map(t=>`<section class="ask glass">${flagBtn(t)}${ofBoard(t)?'':`<div class="from">${BN[t.board||'personal']||esc(t.board)}</div>`}${askBlock(t,true)}</section>`).join('');
   document.querySelectorAll('#seg button').forEach(b=>{const n=tasks.filter(t=>open(t)&&!t.steering&&canAnswer(t)&&(t.board||'personal')===b.dataset.b).length;
     b.innerHTML=(BN[b.dataset.b]||b.dataset.b)+(n?` <span class="badge">${n}</span>`:'')});
@@ -486,6 +489,7 @@ async function token(){
     const j=await r.json();t={at:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000};setTok(t)}
   return t.at}
 async function gh(method,body,extra={}){
+  if(board==='work')return fetch(CFG.local+'/board',{method,cache:'no-store',headers:{'content-type':'application/json',...extra},body:body&&JSON.stringify(body)});
   const at=await token();if(!at){showSignin();throw Object.assign(new Error('signed out'),{code:'auth'})}
   const r=await fetch(API+(method==='GET'?'?ref=main':''),{method,cache:'no-store',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json',...extra},body:body&&JSON.stringify(body)});
   if(r.status===401){localStorage.removeItem('tandem.gh');showSignin()}
@@ -493,18 +497,19 @@ async function gh(method,body,extra={}){
 // show the server copy plus every change still being saved, so a refresh mid-save never brings back an answered card
 function apply(d){server=d;if(hold)return;if(pending.length){d=structuredClone(d);for(const f of pending)f(d)}boardData=d;tasks=Object.entries(d.tasks||{}).map(([id,v])=>({id,...v}));notes=Object.entries(d.notes||{}).map(([id,v])=>({id,...v}));render();if(openId)fillSheet()}
 async function pull(force){
-  const r=await gh('GET',null,!force&&etag?{'if-none-match':etag}:{});
+  const g=gen,r=await gh('GET',null,!force&&etag?{'if-none-match':etag}:{});if(g!==gen)return;
   if(r.status===304)return stamp();
   if(!r.ok)throw new Error('read '+r.status);
-  const j=await r.json();if(oldSha.has(j.sha))return stamp();if(sha&&sha!==j.sha)oldSha.add(sha);etag=r.headers.get('etag');sha=j.sha;apply(JSON.parse(b64d(j.content)));stamp()}
-function stamp(){$('#sync').textContent='Synced with GitHub · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+  const j=await r.json();if(g!==gen)return;if(oldSha.has(j.sha))return stamp();if(sha&&sha!==j.sha)oldSha.add(sha);etag=r.headers.get('etag');sha=j.sha;apply(JSON.parse(b64d(j.content)));stamp()}
+function stamp(){$('#sync').textContent=(board==='work'?'Synced with work GitHub (this Mac) · ':'Synced with GitHub · ')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
 // every change: fetch latest, apply, commit; on a conflict (someone else saved first) redo on the new copy
 let chain=Promise.resolve();
 function change(msg,fn){
   pending.push(fn);apply(server);   // show it at once
   const done=d=>{const k=pending.indexOf(fn);if(k>=0)pending.splice(k,1);apply(d||server)};
+  const g=gen;
   chain=chain.then(async()=>{for(let i=0;i<4;i++){
-      await pull(true);const d=structuredClone(server);fn(d);
+      await pull(true);if(g!==gen)break;const d=structuredClone(server);fn(d);
       const r=await gh('PUT',{message:`tandem: ${msg} (app)`,content:b64e(JSON.stringify(d,null,1)+'\n'),sha,branch:'main'});
       if(r.ok){const j=await r.json();oldSha.add(sha);sha=j.content.sha;etag=null;return done(d)}
       if(r.status!==409&&r.status!==422)break}
@@ -522,12 +527,12 @@ function addNote(text,taskId,images,extra){const id=nid('n');change('note',d=>{d
 // images: shrunk on the phone, stored in the private repo under uploads/, shown through the API with the user's token
 const RAW=p=>`https://api.github.com/repos/${CFG.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
 const imgCache={};
-function imgUrl(p){return imgCache[p]||(imgCache[p]=(async()=>{const at=await token();const r=await fetch(RAW(p)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)throw new Error(r.status);
+function imgUrl(p){if(board==='work')return Promise.reject(new Error('work'));return imgCache[p]||(imgCache[p]=(async()=>{const at=await token();const r=await fetch(RAW(p)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)throw new Error(r.status);
   let b=await r.blob();if(/\.svg$/i.test(p))b=new Blob([await b.text()],{type:'image/svg+xml'});return URL.createObjectURL(b)})().catch(e=>{delete imgCache[p];throw e}))}
 function loadImgs(root){for(const im of (root||document).querySelectorAll('img[data-src]:not([src])'))imgUrl(im.dataset.src).then(u=>{im.src=u}).catch(()=>{})}
 function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=no;im.src=u})}
 let attachFor=null;
-async function upload(files){const at=await token();if(!at)return showSignin();const paths=[];toast('Uploading '+files.length+' image'+(files.length>1?'s':'')+'…');
+async function upload(files){if(board==='work')return toast("Pictures can't be attached on Work");const at=await token();if(!at)return showSignin();const paths=[];toast('Uploading '+files.length+' image'+(files.length>1?'s':'')+'…');
   for(const f of files){try{const b64=await shrink(f),d=new Date(),p=`uploads/${d.toISOString().slice(0,7)}/${nid('img')}.jpg`;
     const r=await fetch(RAW(p),{method:'PUT',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'},body:JSON.stringify({message:'tandem: image (app)',content:b64,branch:'main'})});
     if(r.ok)paths.push(p)}catch(e){}}
@@ -600,7 +605,7 @@ document.addEventListener('click',e=>{
   if(b.id==='rsSend'){const v=$('#rsIn').value.trim();if(v&&resId){$('#rsIn').value='';addNote(v,resId,null,{feedback:true});toast('Feedback sent')}return}
   if(b.dataset.pg){const k='p:'+b.dataset.pg,el=b.closest('.proj');collapsed[k]=!(el&&el.querySelector('.ms,.next')?true:false);return render()}
   if(b.dataset.pid)return openSheet(b.dataset.pid);
-  if(b.dataset.b){board=b.dataset.b;try{localStorage.setItem('tasks.board',board)}catch(x){}return render()}
+  if(b.dataset.b){if(pending.length&&(b.dataset.b==='work')!==(board==='work'))return toast('Still saving, try again in a moment');return setBoard(b.dataset.b)}
   if(b.dataset.tick){e.stopPropagation();const t=tasks.find(x=>x.id===b.dataset.tick);return save(t.id,t.status==='done'?{status:'todo',doneAt:''}:{status:'done',doneAt:now()})}
   if(b.dataset.g){collapsed[b.dataset.g]=!collapsed[b.dataset.g];return render()}
   if(b.dataset.unq)return delNote(b.dataset.unq);
@@ -657,6 +662,17 @@ document.addEventListener('focusout',e=>{if(openId&&(e.target.id==='sTitle'||e.t
 $('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#addin').value.trim();if(v){$('#addin').value='';addTask(v)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#lb').classList.contains('show'))return;if(e.key==='Escape'&&resId)return closeResult();if(e.key==='Escape'&&openId)closeSheet()});
 
+// Work board: a separate data source (local helper, work GitHub account); switching to or from it reloads the board
+async function setBoard(b){const src=(b==='work')!==(board==='work');board=b;try{localStorage.setItem('tasks.board',b)}catch(x){}
+  if(!src)return render();
+  gen++;sha=null;etag=null;oldSha.clear();server=boardData={tasks:{},notes:{}};tasks=[];notes=[];openId=null;render();
+  try{await pull(true)}catch(e){if(e.code!=='auth')toast(b==='work'?'Work board unavailable':"Can't reach GitHub right now")}}
+async function probeWork(){if(PREVIEW)return;let ok=false;
+  try{const r=await fetch(CFG.local+'/health',{cache:'no-store',signal:AbortSignal.timeout(1500)});ok=r.ok&&(await r.json()).online===true}catch(e){}
+  if(ok===workOn)return;workOn=ok;$('#seg [data-b="work"]').hidden=!ok;
+  if(!ok&&board==='work'){toast('Work is offline: open Claude on your work Mac');wantWork=true;return setBoard('personal')}
+  if(ok&&wantWork){wantWork=false;return setBoard('work')}
+  render()}
 // connect: a sign-in returns here with the tokens in the #fragment (never sent to any server)
 render();
 (async()=>{
@@ -667,7 +683,8 @@ render();
   token().then(at=>at&&fetch('https://api.github.com/user',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'}})).then(r=>r&&r.ok&&r.json()).then(j=>{if(j&&j.login&&j.login!==ME){ME=j.login;localStorage.setItem('tandem.me',ME);render();if(openId)fillSheet()}}).catch(()=>{});
   try{await pull(true)}catch(e){if(e.code!=='auth')$('#sync').textContent="Can't reach GitHub right now. Retrying…"}
   setInterval(()=>{if(!document.hidden&&tok()&&!pending.length)pull().catch(()=>{})},15000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok())pull().catch(()=>{})});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok()){pull().catch(()=>{});probeWork()}});
+  probeWork();setInterval(()=>{if(!document.hidden)probeWork()},30000);
 })();
 }
 </script>
