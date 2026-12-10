@@ -11,9 +11,18 @@ No data, tokens or secrets are stored here.
 
 ## Letting a second person in
 
-1. Invite their GitHub account as a collaborator (write) on the private tasks repo, so their token can
-   read and write the board.
-2. Add their login to `ALLOWED_LOGINS` in `auth/wrangler.toml` (comma-separated) and deploy the Worker
-   (`cd auth && npx wrangler deploy`). Anyone not on the list sees "This board belongs to another account".
+Sign-in lets in the logins in `ALLOWED_LOGINS` plus active members of the GitHub team in `ALLOWED_TEAM`.
+
+Team way (chosen), one-time setup:
+1. Create a GitHub organization and a team in it (e.g. `board`).
+2. In the Tandem GitHub App's settings, add the organization permission Members: read, then install the app on
+   the organization.
+3. Set `ALLOWED_TEAM = "org/team-slug"` in `auth/wrangler.toml` and deploy the Worker (`cd auth && npx wrangler deploy`).
+
+Then adding a person = add them to the team, and give them write access to the private tasks repo (as a
+collaborator, or move the repo into the org and give the team write access) so their token can read and write
+the board. Anyone else sees "This board belongs to another account".
+
+List way: add their login to `ALLOWED_LOGINS` and deploy the Worker.
 
 Tests for the sign-in check: `node --test auth/worker.test.mjs`.
