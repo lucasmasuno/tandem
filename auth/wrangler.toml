@@ -8,6 +8,6 @@ APP_URL = "https://lucasmasuno.github.io/tandem/"
 ALLOWED_LOGINS = "lucasmasuno"
 # Also let in active members of a GitHub team, as "org/team-slug" (empty = off). Keep your own login above so
 # you are never locked out if the org or team changes.
-ALLOWED_TEAM = ""
+ALLOWED_TEAM = "hachi-org/hachi"
 GH_CLIENT_ID = "Iv23liWWiCDM2dwDwSGs"
 # GH_CLIENT_SECRET is set with: wrangler secret put GH_CLIENT_SECRET

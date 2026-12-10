@@ -14,10 +14,10 @@ No data, tokens or secrets are stored here.
 Sign-in lets in the logins in `ALLOWED_LOGINS` plus active members of the GitHub team in `ALLOWED_TEAM`.
 
 Team way (chosen), one-time setup:
-1. Create a GitHub organization and a team in it (e.g. `board`).
+1. Create a GitHub organization and a team in it (done: `hachi-org`, team `hachi`).
 2. In the Tandem GitHub App's settings, add the organization permission Members: read, then install the app on
    the organization.
-3. Set `ALLOWED_TEAM = "org/team-slug"` in `auth/wrangler.toml` and deploy the Worker (`cd auth && npx wrangler deploy`).
+3. Set `ALLOWED_TEAM = "org/team-slug"` in `auth/wrangler.toml` (set to `hachi-org/hachi`) and deploy the Worker (`cd auth && npx wrangler deploy`).
 
 Then adding a person = add them to the team, and give them write access to the private tasks repo (as a
 collaborator, or move the repo into the org and give the team write access) so their token can read and write
