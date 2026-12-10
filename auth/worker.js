@@ -62,7 +62,7 @@ export default {
         const who = await login(t.access_token);
         if (!allowed(env, who)) {
           const st = await teamState(env, t.access_token, who);
-          if (st === "pending") return back("error=" + encodeURIComponent("Accept your invite to " + env.ALLOWED_TEAM.split("/")[0] + " on GitHub first, then sign in again"));
+          if (st === "pending") { const org = env.ALLOWED_TEAM.split("/")[0].trim(); return back(new URLSearchParams({ error: "You're invited to " + org + " but haven't accepted yet", invite: org }).toString()); }
           if (st !== "active") return back("error=" + encodeURIComponent("This board belongs to another account"));
         }
         return back(new URLSearchParams({ at: t.access_token, rt: t.refresh_token || "", exp: String(t.expires_in || 28800) }).toString());

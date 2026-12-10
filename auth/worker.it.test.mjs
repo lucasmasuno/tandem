@@ -1,5 +1,5 @@
 // Integration tests: the whole Worker (login -> callback -> refresh) with GitHub simulated in-process.
-// Run: node --test auth/   (nothing leaves the machine; global fetch is replaced per test)
+// Run: node --test auth/worker.test.mjs auth/worker.it.test.mjs   (nothing leaves the machine; global fetch is replaced per test)
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "./worker.js";
@@ -59,7 +59,8 @@ test("IT-03 active member of the team signs in", async () => {
 test("IT-04 invited but not yet accepted (pending) is refused, and told to accept the invite", async () => {
   const s = await signIn({ who: "invitee", team: "pending" });
   assert.equal(s.frag.get("at"), null);
-  assert.match(s.frag.get("error"), /Accept your invite to team-org/);
+  assert.match(s.frag.get("error"), /invited to team-org/);
+  assert.equal(s.frag.get("invite"), "team-org");
 });
 
 test("IT-05 stranger (no list, no team) is refused", async () => {

@@ -12,7 +12,7 @@
    LAYOUT compact iOS sizes; refs in lucasmasuno/tasks design/; one column up to 640px: title, board switch, Claude queue, task groups, floating add bar */
 :root{color-scheme:light dark;--f:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Hiragino Sans",system-ui,sans-serif;--serif:var(--f);
 /* iPhone-style glass, neutral: colour only where it means something (done, blocked, waiting) */
---ink:light-dark(#000,#fff);--ink2:light-dark(rgba(60,60,67,.85),rgba(235,235,245,.8));--ink3:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.55));
+--ink:light-dark(#000,#fff);--ink2:light-dark(rgba(60,60,67,.85),rgba(235,235,245,.8));--ink3:light-dark(rgba(60,60,67,.76),rgba(235,235,245,.55));
 --glass:light-dark(rgba(255,255,255,.5),rgba(40,40,44,.5));--glass2:light-dark(rgba(255,255,255,.72),rgba(255,255,255,.08));
 --edge:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.12));--rim:light-dark(rgba(0,0,0,.08),rgba(0,0,0,.35));
 --tint:var(--ink);--on-tint:light-dark(#fff,#000);--gem:var(--ink2);--done:#34c759;--wait:#ff9f0a;--block:#ff3b30;--claude:var(--ink2);
@@ -147,11 +147,24 @@ body.lock{overflow:hidden}
 .lb .nav:disabled{opacity:.25}
 .earlier{margin:4px 2px 0}.earlier summary{font-size:13px;color:var(--ink3);cursor:pointer;list-style:none;padding:4px 0}.earlier summary::-webkit-details-marker{display:none}.earlier summary::before{content:'› ';display:inline-block;transition:transform .2s}.earlier[open] summary::before{transform:rotate(90deg)}
 .answered{font-size:14px;color:var(--ink2);margin:6px 2px 0}
+/* UAT preview: /tandem/preview/ runs this page on a test board (data/uat-board.json) with a Feedback button */
+.uatbar{position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:19;display:none;gap:6px;align-items:center;padding:4px 4px 4px 12px;border-radius:999px;font-size:13px;color:var(--ink2)}
+.preview .uatbar{display:flex}
+.uatbar button{font:inherit;font-weight:600;padding:7px 12px;border-radius:999px;border:0;background:var(--ink);color:light-dark(#fff,#000);cursor:pointer}
+.uat{position:fixed;inset:0;z-index:30;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.25)}
+.uat.show{display:flex}
+.uat .box{width:min(608px,100%);margin:0 0 calc(12px + env(safe-area-inset-bottom));padding:14px;border-radius:24px}
+.uat .box b{display:block;margin-bottom:4px}.uat .box p{margin:0 0 10px;color:var(--ink2);font-size:14px}
+.uat textarea{width:100%;min-height:96px;box-sizing:border-box;border-radius:14px;border:1px solid var(--line,rgba(0,0,0,.12));padding:10px;font:inherit;background:var(--glass2,transparent);color:var(--ink)}
+.uat .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 /* Flow v2: flag a question for Steering (icon only), its meta line, the Steering view */
 .flag{float:right;width:32px;height:32px;margin:-4px -4px 0 8px;border-radius:999px;border:0;background:none;color:var(--ink3);font-size:17px;line-height:32px;cursor:pointer}.flag.on{color:var(--block)}
 .ask .meta{margin:-8px 2px 10px}.ask .ctx{font-size:13px;color:var(--ink2);margin:-6px 2px 10px}
 .steer .acts{display:flex;justify-content:flex-end;margin-top:8px}
 .signin{display:none;margin:0 0 16px;padding:16px}.signin.show{display:block}.signin p{margin:0 0 12px;color:var(--ink2)}
+.signin .why{color:var(--ink);font-weight:600}.signin .acts{display:flex;flex-wrap:wrap;gap:8px}.signin a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+/* signed out or refused: only the sign-in card, never an empty board that looks usable */
+.out #seg,.out #view,.out #asks,.out #projects,.out #queue,.out #groups,.out #add{display:none}
 @media(prefers-reduced-motion:no-preference){.sheet-back.show .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
 /* Projects view: project -> milestones -> tasks, with what each waits on and the usage left */
 .seg.mini{width:max-content;margin:-4px auto 14px}.seg.mini button{flex:none;height:30px;padding:0 16px;font-size:13px}
@@ -199,7 +212,7 @@ a.chip{text-decoration:none}
 <div class="wrap">
   <div class="top"><h1>Tandem</h1></div>
   <div class="sync" id="sync">Connecting…</div>
-  <section class="card glass signin" id="signin"><p>Sign in with GitHub to open your board.</p><button class="btn lq" id="login">Sign in with GitHub</button></section>
+  <section class="card glass signin" id="signin"><p class="why" id="sWhy" hidden></p><p id="sMsg">Sign in with GitHub to open your board.</p><div class="acts"><a class="btn lq" id="sInvite" hidden target="_blank" rel="noopener">Open my invite on GitHub</a><button class="btn lq" id="login">Sign in with GitHub</button></div></section>
   <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button></div>
 
   <div class="seg glass mini" id="view" hidden><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button><button class="lq" data-vw="steering">Steering</button></div>
@@ -237,11 +250,18 @@ a.chip{text-decoration:none}
   <div class="doc" id="rsDoc"></div>
   <div class="fb glass"><button class="btn ghost lq att" data-attach="fb" aria-label="Add image">＋</button><textarea id="rsIn" rows="1" placeholder="Feedback on this project…"></textarea><button class="btn lq" id="rsSend">Send</button></div>
 </div></div>
+<div class="uatbar glass" id="uatbar">Preview · test board<button id="uatOpen">Feedback</button></div>
+<div class="uat" id="uat" role="dialog" aria-modal="true" aria-label="Feedback"><div class="box glass">
+  <b>Feedback on this preview</b><p>What did you try, and what was wrong or confusing? Add a screenshot if it helps.</p>
+  <textarea id="uatIn" placeholder="e.g. On Steering, I could not tell how to send it back"></textarea>
+  <div class="acts"><button class="btn ghost lq att" data-attach="uat" aria-label="Add screenshot">＋ Screenshot</button><button class="btn ghost lq" id="uatX">Cancel</button><button class="btn lq" id="uatSend">Send</button></div>
+</div></div>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 {
 const CFG={repo:'lucasmasuno/tasks',file:'data/board.json',auth:'https://tandem-auth.lucasmasuno.workers.dev'};
+const PREVIEW=/\/preview\/?$/.test(location.pathname.replace(/index\.html$/,''));if(PREVIEW){CFG.file='data/uat-board.json';document.documentElement.classList.add('preview')}
 const STATUS=[['waiting','Waiting on you','var(--wait)'],['todo','To do','color-mix(in srgb,var(--ink) 35%,transparent)'],['doing','In progress','var(--tint)'],['blocked','Blocked','var(--block)'],['someday','Someday','color-mix(in srgb,var(--ink) 18%,transparent)'],['done','Done','var(--done)']];
 const OWNERS=[['me','Me'],['ai','Assistant']];
 const isAi=o=>o==='claude'||o==='gemini'||o==='ai';
@@ -496,6 +516,8 @@ function save(id,patch){const t=tasks.find(x=>x.id===id);if(!t)return;if(!Object
   return change('update '+id,d=>{if(d.tasks[id]){Object.assign(d.tasks[id],patch,{updatedAt:ts()});for(const k in patch)if(patch[k]==='')delete d.tasks[id][k]}})}
 function addTask(title){const id=nid('t');change('add task',d=>{d.tasks[id]={title,board,status:'todo',owner:'me',pri:2,notes:'',createdAt:ts(),updatedAt:ts(),createdBy:'me'}});toast('Added')}
 // notes go to the assistant; whichever of Claude or Gemini is free picks them up
+function uatContext(){return{uat:true,screen:(document.querySelector('#view .on')||{}).dataset?.vw||'list',board,open:openId||resId||'',size:innerWidth+'x'+innerHeight,ua:navigator.userAgent.slice(0,120)}}
+function uatSend(paths){const v=$('#uatIn').value.trim();if(!v&&!(paths&&paths.length))return toast('Write what you noticed first');$('#uatIn').value='';$('#uat').classList.remove('show');addNote(v||'Screenshot',(openId||resId||''),paths||[],uatContext());toast('Feedback sent, thank you')}
 function addNote(text,taskId,images,extra){const id=nid('n');change('note',d=>{d.notes[id]={text,taskId:taskId||'',board,by:'me',to:'',state:'queued',createdAt:ts(),...(ME?{who:ME}:{}),...(images&&images.length?{images}:{}),...(extra||{})}});if(!extra)toast('Sent')}
 // images: shrunk on the phone, stored in the private repo under uploads/, shown through the API with the user's token
 const RAW=p=>`https://api.github.com/repos/${CFG.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
@@ -512,6 +534,7 @@ async function upload(files){const at=await token();if(!at)return showSignin();c
   if(!paths.length)return toast('Upload failed, try again');
   const n=paths.length+' image'+(paths.length>1?'s':'');
   if(attachFor.startsWith('other:')){const tid=attachFor.slice(6),inp=document.querySelector(`input[data-other="${CSS.escape(tid)}"]`),v=inp?inp.value.trim():'';if(inp)inp.value='';return decide(tid,v||'See the '+n,paths)}
+  if(attachFor==='uat')return uatSend(paths);
   if(attachFor==='fb'){if(!resId)return;const v=$('#rsIn').value.trim();$('#rsIn').value='';addNote(v||'Feedback: see the '+n,resId,paths,{feedback:true});return toast('Feedback sent')}
   const box=attachFor==='task'?$('#sQ'):$('#qin'),text=box.value.trim();box.value='';box.style.height='';
   addNote(text||'Image',attachFor==='task'?openId:'',paths)}
@@ -541,7 +564,11 @@ function syncPicks(id){const s=picks[id]||[];
 function drain(card){card.style.height=card.offsetHeight+'px';void card.offsetHeight;card.classList.add('leaving');card.style.height='0px'}
 function delTask(id){change('delete '+id,d=>{delete d.tasks[id]})}
 function delNote(id){change('remove note',d=>{delete d.notes[id]})}
-function showSignin(){$('#signin').classList.add('show');$('#sync').textContent='Signed out'}
+function showSignin(why,invite){$('#signin').classList.add('show');document.body.classList.add('out');$('#sync').textContent='Signed out';
+  if(why){$('#sWhy').textContent=why;$('#sWhy').hidden=false}
+  if(invite&&/^[A-Za-z0-9-]+$/.test(invite)){$('#sInvite').href='https://github.com/orgs/'+invite+'/invitation';$('#sInvite').hidden=false;
+    $('#sMsg').textContent='Accept the invite on GitHub, then come back and sign in again.';$('#login').textContent='Sign in again';$('#login').classList.add('ghost')}
+  else if(why)$('#sMsg').textContent='Signed in with the wrong GitHub account? Sign out of GitHub, then sign in with the account the owner added.'}
 
 // sheet
 function pills(el,opts,cur,key){el.innerHTML=opts.map(([v,l])=>`<button class="lq ${String(cur??'')===String(v)?'on':''}" data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(cur??'')===String(v)}">${l}</button>`).join('')}
@@ -588,6 +615,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.submit){e.stopPropagation();const s=picks[b.dataset.submit];if(s&&s.length)decide(b.dataset.submit,s.join(', '));return}
   if(b.dataset.othersend){e.stopPropagation();const inp=b.parentNode.querySelector('input'),v=inp.value.trim();if(v)decide(b.dataset.othersend,v);return}
   if(b.dataset.attach!==undefined){attachFor=b.dataset.attach;$('#file').value='';$('#file').click();return}
+  if(b.id==='uatOpen'){$('#uat').classList.add('show');$('#uatIn').focus();return}
+  if(b.id==='uatX'){$('#uat').classList.remove('show');return}
+  if(b.id==='uatSend')return uatSend();
   if(b.id==='login'){location.href=CFG.auth+'/login?return='+encodeURIComponent(location.origin+location.pathname);return}
   if(b.dataset.k&&openId){const v=b.dataset.v;const cur=tasks.find(x=>x.id===openId);if(b.dataset.k==='owner'&&v==='ai'&&isAi(cur&&cur.owner))return;return save(openId,b.dataset.k==='pri'?{pri:+v}:b.dataset.k==='status'?{status:v,doneAt:v==='done'?now():''}:{[b.dataset.k]:v})}
   if(b.id==='qsend'){const v=$('#qin').value.trim();if(v){$('#qin').value='';$('#qin').style.height='';addNote(v)}return}
@@ -632,7 +662,7 @@ render();
 (async()=>{
   const h=new URLSearchParams(location.hash.slice(1));
   if(h.get('at')){setTok({at:h.get('at'),rt:h.get('rt'),exp:Date.now()+(+h.get('exp')||28800)*1000});history.replaceState(null,'',location.pathname)}
-  if(h.get('error')){toast(h.get('error'));history.replaceState(null,'',location.pathname)}
+  if(h.get('error')){const why=h.get('error'),inv=h.get('invite');history.replaceState(null,'',location.pathname);if(!tok())return showSignin(why,inv);toast(why)}
   if(!tok())return showSignin();
   token().then(at=>at&&fetch('https://api.github.com/user',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'}})).then(r=>r&&r.ok&&r.json()).then(j=>{if(j&&j.login&&j.login!==ME){ME=j.login;localStorage.setItem('tandem.me',ME);render();if(openId)fillSheet()}}).catch(()=>{});
   try{await pull(true)}catch(e){if(e.code!=='auth')$('#sync').textContent="Can't reach GitHub right now. Retrying…"}
