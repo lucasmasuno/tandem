@@ -1,7 +1,9 @@
 // Tandem sign-in helper (Cloudflare Worker). The only server piece of Tandem.
 // It swaps GitHub's sign-in code for a token, because that step needs the GitHub App's client secret,
 // which must never be in the public web page. It stores nothing.
-// Settings (wrangler.toml vars + secret): GH_CLIENT_ID, GH_CLIENT_SECRET (secret), APP_URL, ALLOWED_LOGIN.
+// Settings (wrangler.toml vars + secret): GH_CLIENT_ID, GH_CLIENT_SECRET (secret), APP_URL, ALLOWED_LOGINS
+// (comma-separated GitHub logins; the older single ALLOWED_LOGIN still works) and ALLOWED_TEAM ("org/team-slug":
+// active members of that GitHub team may sign in too; needs the GitHub App installed on the org with Members: read).
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...h } });
 
 async function exchange(env, params) {
@@ -13,6 +15,21 @@ async function exchange(env, params) {
   const j = await r.json();
   if (!j.access_token) throw new Error(j.error || "exchange failed");
   return j;
+}
+// Is this GitHub login on the list? Case-insensitive; ALLOWED_LOGINS wins over the older ALLOWED_LOGIN.
+export function allowed(env, who) {
+  const list = (env.ALLOWED_LOGINS || env.ALLOWED_LOGIN || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return !!who && list.includes(who.toLowerCase());
+}
+// Is this login an active member of ALLOWED_TEAM? Asked with the person's own token; any failure means no.
+export async function teamMember(env, at, who, get = fetch) {
+  const [org, team] = (env.ALLOWED_TEAM || "").trim().split("/");
+  if (!org || !team || !who) return false;
+  const path = [org, "teams", team, "memberships", who].map(encodeURIComponent).join("/");
+  try {
+    const r = await get("https://api.github.com/orgs/" + path, { headers: { authorization: "Bearer " + at, accept: "application/vnd.github+json", "user-agent": "tandem-auth" } });
+    return r.ok && (await r.json()).state === "active";
+  } catch (e) { return false; }
 }
 async function login(at) {
   const r = await fetch("https://api.github.com/user", { headers: { authorization: "Bearer " + at, "user-agent": "tandem-auth" } });
@@ -40,7 +57,8 @@ export default {
       if (!cookie || cookie[1] !== url.searchParams.get("state")) return back("error=" + encodeURIComponent("Sign-in expired, try again"));
       try {
         const t = await exchange(env, { code: url.searchParams.get("code") });
-        if ((await login(t.access_token)).toLowerCase() !== env.ALLOWED_LOGIN.toLowerCase()) return back("error=" + encodeURIComponent("This board belongs to another account"));
+        const who = await login(t.access_token);
+        if (!allowed(env, who) && !(await teamMember(env, t.access_token, who))) return back("error=" + encodeURIComponent("This board belongs to another account"));
         return back(new URLSearchParams({ at: t.access_token, rt: t.refresh_token || "", exp: String(t.expires_in || 28800) }).toString());
       } catch (e) { return back("error=" + encodeURIComponent("Sign-in failed")); }
     }

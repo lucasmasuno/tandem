@@ -4,6 +4,10 @@ compatibility_date = "2026-12-01"
 
 [vars]
 APP_URL = "https://lucasmasuno.github.io/tandem/"
-ALLOWED_LOGIN = "lucasmasuno"
+# Who may sign in: comma-separated GitHub logins, e.g. "lucasmasuno,someone-else".
+ALLOWED_LOGINS = "lucasmasuno"
+# Also let in active members of a GitHub team, as "org/team-slug" (empty = off). Keep your own login above so
+# you are never locked out if the org or team changes.
+ALLOWED_TEAM = "hachi-org/hachi"
 GH_CLIENT_ID = "Iv23liWWiCDM2dwDwSGs"
 # GH_CLIENT_SECRET is set with: wrangler secret put GH_CLIENT_SECRET
