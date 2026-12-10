@@ -21,16 +21,18 @@ export function allowed(env, who) {
   const list = (env.ALLOWED_LOGINS || env.ALLOWED_LOGIN || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   return !!who && list.includes(who.toLowerCase());
 }
-// Is this login an active member of ALLOWED_TEAM? Asked with the person's own token; any failure means no.
-export async function teamMember(env, at, who, get = fetch) {
+// This login's state in ALLOWED_TEAM: "active", "pending" (invited, not accepted) or "" (not in it / unknown).
+// Asked with the person's own token; any failure means "".
+export async function teamState(env, at, who, get = fetch) {
   const [org, team] = (env.ALLOWED_TEAM || "").trim().split("/");
-  if (!org || !team || !who) return false;
+  if (!org || !team || !who) return "";
   const path = [org, "teams", team, "memberships", who].map(encodeURIComponent).join("/");
   try {
     const r = await get("https://api.github.com/orgs/" + path, { headers: { authorization: "Bearer " + at, accept: "application/vnd.github+json", "user-agent": "tandem-auth" } });
-    return r.ok && (await r.json()).state === "active";
-  } catch (e) { return false; }
+    return r.ok ? String((await r.json()).state || "") : "";
+  } catch (e) { return ""; }
 }
+export const teamMember = async (env, at, who, get = fetch) => (await teamState(env, at, who, get)) === "active";
 async function login(at) {
   const r = await fetch("https://api.github.com/user", { headers: { authorization: "Bearer " + at, "user-agent": "tandem-auth" } });
   return r.ok ? (await r.json()).login : "";
@@ -58,7 +60,11 @@ export default {
       try {
         const t = await exchange(env, { code: url.searchParams.get("code") });
         const who = await login(t.access_token);
-        if (!allowed(env, who) && !(await teamMember(env, t.access_token, who))) return back("error=" + encodeURIComponent("This board belongs to another account"));
+        if (!allowed(env, who)) {
+          const st = await teamState(env, t.access_token, who);
+          if (st === "pending") return back("error=" + encodeURIComponent("Accept your invite to " + env.ALLOWED_TEAM.split("/")[0] + " on GitHub first, then sign in again"));
+          if (st !== "active") return back("error=" + encodeURIComponent("This board belongs to another account"));
+        }
         return back(new URLSearchParams({ at: t.access_token, rt: t.refresh_token || "", exp: String(t.expires_in || 28800) }).toString());
       } catch (e) { return back("error=" + encodeURIComponent("Sign-in failed")); }
     }
@@ -69,6 +75,9 @@ export default {
       try {
         const { refresh_token } = await req.json();
         const t = await exchange(env, { grant_type: "refresh_token", refresh_token });
+        // check again on every renewal, so removing someone from the list or the team ends their access within a day
+        const who = await login(t.access_token);
+        if (!allowed(env, who) && !(await teamMember(env, t.access_token, who))) return json({ error: "no longer allowed" }, 401, cors);
         return json({ access_token: t.access_token, refresh_token: t.refresh_token, expires_in: t.expires_in }, 200, cors);
       } catch (e) { return json({ error: "refresh failed" }, 401, cors); }
     }
