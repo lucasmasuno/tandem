@@ -296,6 +296,7 @@ const state=n=>n.by==='me'?(n.state==='queued'?' · waiting':' · answered'):'';
 const ofBoard=t=>(t.board||'personal')===board;
 
 function render(){
+  $('#seg [data-b="personal"]').hidden=st.main.ok===false;   // a teammate who can only read the Hachi repo
   document.querySelectorAll('#seg button').forEach(b=>{b.classList.toggle('on',b.dataset.b===board);b.setAttribute('aria-pressed',b.dataset.b===board)});
   // notes queue: what is still waiting for Claude, plus Claude's latest replies
   const q=notes.filter(n=>(n.board||'personal')===board).sort((a,b)=>(a.createdAt<b.createdAt?1:-1));
@@ -414,7 +415,7 @@ async function openResult(id){
   const p=tasks.find(t=>t.id===id);if(!p||!p.slug)return;resId=id;
   $('#rsT').textContent=short(p).replace(/^Project:\s*/,'').replace(/^./,c=>c.toUpperCase());
   $('#rsDoc').innerHTML='<p class="meta">Loading…</p>';$('#rs').classList.add('show');document.body.classList.add('lock');
-  try{const at=await token();const r=await fetch(RAW(`projects/${p.slug}/RESULT.md`)+'?ref=main',{cache:'no-store',headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});
+  try{const at=await token();const f=`projects/${p.slug}/RESULT.md`,r=await fetch(RAW(f,fileStore(f))+'?ref=main',{cache:'no-store',headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});
     if(!r.ok)throw new Error(r.status);$('#rsDoc').innerHTML=md(await r.text());loadImgs($('#rsDoc'))}
   catch(e){$('#rsDoc').innerHTML='<p class="meta">The result page isn’t ready yet. It appears within a few minutes of the project’s first change.</p>'}}
 function closeResult(){resId=null;$('#rs').classList.remove('show');document.body.classList.remove('lock')}
@@ -464,19 +465,30 @@ function flagBtn(t){if(t.status==='someday'||!canAnswer(t))return'';const on=!!t
 function steering(list,BN){
   if(!list.length)return'<section class="group glass"><div class="empty">Nothing parked.</div></section>';
   return list.sort((a,b)=>(a.steering<b.steering?-1:1)).map(t=>`<section class="ask glass steer">${flagBtn(t)}<div class="from">${esc(BN[t.board||'personal']||t.board)}<em>Decide together</em></div>${askBlock(t,true)}<div class="acts"><button class="btn ghost lq" data-ret="${esc(t.id)}">Return to owner</button></div></section>`).join('')}
-function flag(id,on){change((on?'flag ':'unflag ')+id,d=>{const t=d.tasks[id];if(!t)return;if(on)t.steering=ts();else delete t.steering;t.updatedAt=ts()});toast(on?'Parked on Steering':'Back in your questions')}
+function flag(id,on){change((on?'flag ':'unflag ')+id,d=>{const t=d.tasks[id];if(!t)return;if(on)t.steering=ts();else delete t.steering;t.updatedAt=ts()},boardOf(id));toast(on?'Parked on Steering':'Back in your questions')}
 function giveBack(id){const n=nid('n');change('return '+id,d=>{const t=d.tasks[id];if(!t)return;delete t.steering;t.updatedAt=ts();const to=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
-  d.notes[n]={text:'Returned from Steering: decide this one yourself, or ask again.',taskId:id,board:t.board||'personal',by:'me',to,state:'queued',createdAt:ts(),...(ME?{who:ME}:{})}});toast('Returned to owner')}
+  d.notes[n]={text:'Returned from Steering: decide this one yourself, or ask again.',taskId:id,board:t.board||'personal',by:'me',to,state:'queued',createdAt:ts(),...(ME?{who:ME}:{})}},boardOf(id));toast('Returned to owner')}
 function row(t){
   const qn=notes.filter(n=>n.taskId===t.id&&n.by==='me'&&n.state==='queued').length;
   const chips=[t.status==='doing'?'<span class="chip">Working on it</span>':'',askOf(t)&&!t.decision&&t.status!=='done'?(canAnswer(t)?'<span class="chip q">Needs your answer</span>':`<span class="chip">Waiting on ${esc(waitingOn(t))}</span>`):'',t.owner==='me'&&t.status!=='waiting'?'<span class="chip">You</span>':'',t.pri===1?'<span class="chip p1">Urgent</span>':t.status==='someday'?`<span class="chip">Someday</span><span class="chip">Asks again ${new Date(Math.max(sdNext(t),Date.now())).toLocaleDateString([],{month:'short',day:'numeric'})}${(t.someday||{}).snoozes?` · put off ${t.someday.snoozes}×`:''}</span>`:t.pri>=3?'<span class="chip">Low</span>':'',qn?`<span class="chip q">${qn} note${qn>1?'s':''} queued</span>`:'',visSplit(t)[0].length?`<span class="chip">${visSplit(t)[0].length} picture${visSplit(t)[0].length>1?'s':''}</span>`:'',t.link&&/^https:\/\//.test(t.link)?'<span class="chip">GitHub</span>':''].join('');
   return `<div class="row lq ${t.status==='done'?'isdone':''}" data-id="${esc(t.id)}"><button class="tick ${t.status==='done'?'on':''}" data-tick="${esc(t.id)}" aria-label="${t.status==='done'?'Mark not done':'Mark done'}"></button><div class="tx"><div class="ti">${esc(t.title)}</div>${chips?`<div class="chips">${chips}</div>`:''}</div></div>`;
 }
 
-// data: one JSON file in the private repo, read and written through the GitHub API
-const API=`https://api.github.com/repos/${CFG.repo}/contents/${CFG.file}`;
-let sha=null,etag=null,boardData={tasks:{},notes:{}},server=boardData,pending=[],hold=0;
-const oldSha=new Set();   // versions we've already moved past; GitHub can briefly serve one again right after a save
+// data: one JSON file per private repo, read and written through the GitHub API. A board can live in its own repo
+// (same split as the CLI's TANDEM_REPOS): reads merge every repo the person can read; writes follow a board to its
+// repo only once the move has switched it on (meta.stores), so nothing lands in a copy the runners don't use yet
+const STORES=[{key:'main',repo:CFG.repo},{key:'hachi',repo:'hachi-org/tandem-hachi',boards:['hachi']}];
+let st={},src={},boardData={tasks:{},notes:{}},server=boardData,pending=[],hold=0;
+// per repo: sha/etag of the copy we have, versions we've moved past (GitHub can briefly serve one again right after a save), ok=false if unreadable
+function resetStores(){st={};src={};for(const s of STORES)st[s.key]={sha:null,etag:null,oldSha:new Set(),server:null,ok:null}}
+resetStores();
+const stores=()=>board==='work'?[STORES[0]]:STORES;
+const switchedOn=k=>k!=='main'&&((boardData.meta||{}).stores||[]).includes(k);
+// which repo a board's cards are saved to: its own once switched on (or if main can't be read), else main
+function storeOf(b){if(board==='work')return'main';
+  if(st.main.ok===false){const r=stores().find(x=>st[x.key].ok);return r?r.key:'main'}
+  const s=STORES.find(x=>x.boards&&x.boards.includes(b||'personal'));return s&&st[s.key].ok&&switchedOn(s.key)?s.key:'main'}
+const boardOf=id=>((tasks.find(x=>x.id===id)||{}).board)||'personal';
 const tok=()=>{try{return JSON.parse(localStorage.getItem('tandem.gh')||'null')}catch(e){return null}};
 const setTok=t=>localStorage.setItem('tandem.gh',JSON.stringify(t));
 function b64d(x){return new TextDecoder().decode(Uint8Array.from(atob(x.replace(/\n/g,'')),c=>c.charCodeAt(0)))}
@@ -488,53 +500,70 @@ async function token(){
     if(!r.ok){localStorage.removeItem('tandem.gh');return null}
     const j=await r.json();t={at:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000};setTok(t)}
   return t.at}
-async function gh(method,body,extra={}){
+async function gh(method,body,extra={},k='main'){
   if(board==='work')return fetch(CFG.local+'/board',{method,cache:'no-store',headers:{'content-type':'application/json',...extra},body:body&&JSON.stringify(body)});
   const at=await token();if(!at){showSignin();throw Object.assign(new Error('signed out'),{code:'auth'})}
-  const r=await fetch(API+(method==='GET'?'?ref=main':''),{method,cache:'no-store',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json',...extra},body:body&&JSON.stringify(body)});
+  const r=await fetch(RAW(CFG.file,k)+(method==='GET'?'?ref=main':''),{method,cache:'no-store',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json',...extra},body:body&&JSON.stringify(body)});
   if(r.status===401){localStorage.removeItem('tandem.gh');showSignin()}
   return r}
 // show the server copy plus every change still being saved, so a refresh mid-save never brings back an answered card
 function apply(d){server=d;if(hold)return;if(pending.length){d=structuredClone(d);for(const f of pending)f(d)}boardData=d;tasks=Object.entries(d.tasks||{}).map(([id,v])=>({id,...v}));notes=Object.entries(d.notes||{}).map(([id,v])=>({id,...v}));render();if(openId)fillSheet()}
-async function pull(force){
-  const g=gen,r=await gh('GET',null,!force&&etag?{'if-none-match':etag}:{});if(g!==gen)return;
-  if(r.status===304)return stamp();
+// one repo: true if its copy changed. 404/403 = this person can't read it (or it doesn't exist yet): left out
+async function pullOne(k,force){
+  const s=st[k],g=gen,r=await gh('GET',null,!force&&s.etag?{'if-none-match':s.etag}:{},k);if(g!==gen)return false;
+  if(r.status===304)return false;
+  if(r.status===404||r.status===403){const was=s.ok;Object.assign(s,{ok:false,server:null,sha:null,etag:null});return was!==false}
   if(!r.ok)throw new Error('read '+r.status);
-  const j=await r.json();if(g!==gen)return;if(oldSha.has(j.sha))return stamp();if(sha&&sha!==j.sha)oldSha.add(sha);etag=r.headers.get('etag');sha=j.sha;apply(JSON.parse(b64d(j.content)));stamp()}
+  const j=await r.json();if(g!==gen||s.oldSha.has(j.sha))return false;if(s.sha&&s.sha!==j.sha)s.oldSha.add(s.sha);
+  Object.assign(s,{etag:r.headers.get('etag'),sha:j.sha,ok:true,server:JSON.parse(b64d(j.content))});return true}
+// merged board, like the CLI's load(): meta from main (else the first readable repo); a repo not yet switched on is
+// read under main, so during the move main's copy wins and edits there don't look undone
+function merge(){const ks=stores().map(s=>s.key).filter(k=>st[k].server),order=[...ks.filter(k=>k!=='main'&&!switchedOn(k)),...ks.filter(k=>k==='main'),...ks.filter(switchedOn)];
+  const m=st.main.server||(st[ks[0]]&&st[ks[0]].server)||{},d={...m,tasks:{},notes:{}};src={};
+  for(const k of order){const p=st[k].server;for(const[id,v]of Object.entries(p.tasks||{})){d.tasks[id]=v;src[id]=k}for(const[id,v]of Object.entries(p.notes||{})){d.notes[id]=v;src[id]=k}}
+  return d}
+async function pull(force,only){
+  const g=gen,ch=await Promise.all((only?[only]:stores().map(s=>s.key)).map(k=>pullOne(k,force)));if(g!==gen)return;
+  if(!stores().some(s=>st[s.key].ok))throw new Error('read 404');
+  if(ch.some(Boolean)){if(st.main.ok===false&&board==='personal')board='hachi';apply(merge())}stamp()}
 function stamp(){$('#sync').textContent=(board==='work'?'Synced with work GitHub (this Mac) · ':'Synced with GitHub · ')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
 // every change: fetch latest, apply, commit; on a conflict (someone else saved first) redo on the new copy
 let chain=Promise.resolve();
-function change(msg,fn){
+function change(msg,fn,b=board){
   pending.push(fn);apply(server);   // show it at once
   const done=d=>{const k=pending.indexOf(fn);if(k>=0)pending.splice(k,1);apply(d||server)};
   const g=gen;
-  chain=chain.then(async()=>{for(let i=0;i<4;i++){
-      await pull(true);if(g!==gen)break;const d=structuredClone(server);fn(d);
-      const r=await gh('PUT',{message:`tandem: ${msg} (app)`,content:b64e(JSON.stringify(d,null,1)+'\n'),sha,branch:'main'});
-      if(r.ok){const j=await r.json();oldSha.add(sha);sha=j.content.sha;etag=null;return done(d)}
+  chain=chain.then(async()=>{const k=storeOf(b),s=st[k];for(let i=0;i<4;i++){
+      await pull(true,k);if(g!==gen||!s.server)break;const d=structuredClone(s.server);fn(d);   // only this repo: a conflict here never re-sends the other
+      const r=await gh('PUT',{message:`tandem: ${msg} (app)`,content:b64e(JSON.stringify(d,null,1)+'\n'),sha:s.sha,branch:'main'},{},k);
+      if(r.ok){const j=await r.json();s.oldSha.add(s.sha);s.sha=j.content.sha;s.etag=null;s.server=d;return done(merge())}
       if(r.status!==409&&r.status!==422)break}
     done();toast('Not saved, try again')}).catch(e=>{done();if(e.code!=='auth')toast('Not saved, try again')});
   return chain}
 const ts=()=>now();
 const nid=p=>p+'-'+Date.now()+Math.random().toString(36).slice(2,3);
 function save(id,patch){const t=tasks.find(x=>x.id===id);if(!t)return;if(!Object.keys(patch).some(k=>t[k]!==patch[k]))return;
-  return change('update '+id,d=>{if(d.tasks[id]){Object.assign(d.tasks[id],patch,{updatedAt:ts()});for(const k in patch)if(patch[k]==='')delete d.tasks[id][k]}})}
+  return change('update '+id,d=>{if(d.tasks[id]){Object.assign(d.tasks[id],patch,{updatedAt:ts()});for(const k in patch)if(patch[k]==='')delete d.tasks[id][k]}},boardOf(id))}
 function addTask(title){const id=nid('t');change('add task',d=>{d.tasks[id]={title,board,status:'todo',owner:'me',pri:2,notes:'',createdAt:ts(),updatedAt:ts(),createdBy:'me'}});toast('Added')}
 // notes go to the assistant; whichever of Claude or Gemini is free picks them up
 function uatContext(){return{uat:true,screen:(document.querySelector('#view .on')||{}).dataset?.vw||'list',board,open:openId||resId||'',size:innerWidth+'x'+innerHeight,ua:navigator.userAgent.slice(0,120)}}
 function uatSend(paths){const v=$('#uatIn').value.trim();if(!v&&!(paths&&paths.length))return toast('Write what you noticed first');$('#uatIn').value='';$('#uat').classList.remove('show');addNote(v||'Screenshot',(openId||resId||''),paths||[],uatContext());toast('Feedback sent, thank you')}
 function addNote(text,taskId,images,extra){const id=nid('n');change('note',d=>{d.notes[id]={text,taskId:taskId||'',board,by:'me',to:'',state:'queued',createdAt:ts(),...(ME?{who:ME}:{}),...(images&&images.length?{images}:{}),...(extra||{})}});if(!extra)toast('Sent')}
 // images: shrunk on the phone, stored in the private repo under uploads/, shown through the API with the user's token
-const RAW=p=>`https://api.github.com/repos/${CFG.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+const RAW=(p,k='main')=>`https://api.github.com/repos/${STORES.find(s=>s.key===k).repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+// a file lives in the repo of the card it belongs to (CLI file_store): visuals/<task>, projects/<slug>, a note's uploads
+function fileStore(p){let m=p.match(/^visuals\/([^/]+)\//);if(m)return src[m[1]]||'main';
+  if(m=p.match(/^projects\/([^/]+)\//)){const t=tasks.find(x=>x.kind==='project'&&x.slug===m[1]);return t&&src[t.id]||'main'}
+  const n=notes.find(x=>Array.isArray(x.images)&&x.images.includes(p));return n?src[n.id]||storeOf(n.board):'main'}
 const imgCache={};
-function imgUrl(p){if(board==='work')return Promise.reject(new Error('work'));return imgCache[p]||(imgCache[p]=(async()=>{const at=await token();const r=await fetch(RAW(p)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)throw new Error(r.status);
-  let b=await r.blob();if(/\.svg$/i.test(p))b=new Blob([await b.text()],{type:'image/svg+xml'});return URL.createObjectURL(b)})().catch(e=>{delete imgCache[p];throw e}))}
+function imgUrl(p){if(board==='work')return Promise.reject(new Error('work'));const k=fileStore(p),c=k+':'+p;return imgCache[c]||(imgCache[c]=(async()=>{const at=await token();const r=await fetch(RAW(p,k)+'?ref=main',{headers:{authorization:'Bearer '+at,accept:'application/vnd.github.raw'}});if(!r.ok)throw new Error(r.status);
+  let b=await r.blob();if(/\.svg$/i.test(p))b=new Blob([await b.text()],{type:'image/svg+xml'});return URL.createObjectURL(b)})().catch(e=>{delete imgCache[c];throw e}))}
 function loadImgs(root){for(const im of (root||document).querySelectorAll('img[data-src]:not([src])'))imgUrl(im.dataset.src).then(u=>{im.src=u}).catch(()=>{})}
 function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=no;im.src=u})}
 let attachFor=null;
 async function upload(files){if(board==='work')return toast("Pictures can't be attached on Work");const at=await token();if(!at)return showSignin();const paths=[];toast('Uploading '+files.length+' image'+(files.length>1?'s':'')+'…');
   for(const f of files){try{const b64=await shrink(f),d=new Date(),p=`uploads/${d.toISOString().slice(0,7)}/${nid('img')}.jpg`;
-    const r=await fetch(RAW(p),{method:'PUT',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'},body:JSON.stringify({message:'tandem: image (app)',content:b64,branch:'main'})});
+    const r=await fetch(RAW(p,storeOf(board)),{method:'PUT',headers:{authorization:'Bearer '+at,accept:'application/vnd.github+json'},body:JSON.stringify({message:'tandem: image (app)',content:b64,branch:'main'})});
     if(r.ok)paths.push(p)}catch(e){}}
   if(!paths.length)return toast('Upload failed, try again');
   const n=paths.length+' image'+(paths.length>1?'s':'');
@@ -555,11 +584,11 @@ function somedayAnswer(taskId,choice){change('someday '+taskId,d=>{const t=d.tas
   else if(choice==='Drop'){t.status='done';t.dropped=true;t.doneAt=at;sd.lastAnswer='drop'}
   else{const n=(sd.snoozes||0)+1;sd.snoozes=n;sd.lastAnswer='later';t.pri=Math.min(9,(t.pri||3)+1);
     sd.nextAsk=new Date(Date.now()+Math.min(180,7*2**n)*DAY).toISOString()}
-  t.someday=sd;t.updatedAt=at;delete t.decision;delete t.claim});
+  t.someday=sd;t.updatedAt=at;delete t.decision;delete t.claim},boardOf(taskId));
   toast(choice==='Later'?'Asks again later, less often':choice==='Drop'?'Dropped':'Back on the to-do list')}
-function decide(taskId,choice,images){const st=tasks.find(x=>x.id===taskId);if(st&&st.status==='someday')return somedayAnswer(taskId,choice);const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
+function decide(taskId,choice,images){const cur=tasks.find(x=>x.id===taskId);if(cur&&cur.status==='someday')return somedayAnswer(taskId,choice);const id=nid('n');delete picks[taskId];change('answer '+taskId,d=>{const t=d.tasks[taskId];if(!t)return;const by=t.askedBy==='gemini'?'gemini':t.askedBy==='claude'?'claude':'';
   const sg=!!t.steering;delete t.steering;t.decision=choice;t.status='todo';t.owner=by||'ai';t.updatedAt=ts();if(ME)t.decidedBy=ME;
-  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,...(sg?{steering:true}:{}),state:'queued',createdAt:ts(),...(ME?{who:ME}:{}),...(images&&images.length?{images}:{})}});toast('Answered: '+choice)}
+  d.notes[id]={text:choice,taskId,board:t.board||'personal',by:'me',to:by,decision:true,...(sg?{steering:true}:{}),state:'queued',createdAt:ts(),...(ME?{who:ME}:{}),...(images&&images.length?{images}:{})}},boardOf(taskId));toast('Answered: '+choice)}
 // Answer taps update in place (no re-render), so the fill can run; render() later shows the same state.
 function splash(b,on){b.classList.toggle('on',on);b.classList.remove('splash');if(on){void b.offsetWidth;b.classList.add('splash')}}
 function syncPicks(id){const s=picks[id]||[];
@@ -567,8 +596,8 @@ function syncPicks(id){const s=picks[id]||[];
     if(on!==o.classList.contains('on'))splash(o,on);o.setAttribute('aria-pressed',on)});
   document.querySelectorAll('[data-submit]').forEach(x=>{if(x.dataset.submit!==id)return;x.disabled=!s.length;x.textContent='Submit'+(s.length?' ('+s.length+')':'')})}
 function drain(card){card.style.height=card.offsetHeight+'px';void card.offsetHeight;card.classList.add('leaving');card.style.height='0px'}
-function delTask(id){change('delete '+id,d=>{delete d.tasks[id]})}
-function delNote(id){change('remove note',d=>{delete d.notes[id]})}
+function delTask(id){change('delete '+id,d=>{delete d.tasks[id]},boardOf(id))}
+function delNote(id){const n=notes.find(x=>x.id===id)||{};change('remove note',d=>{delete d.notes[id]},n.board||boardOf(n.taskId))}
 function showSignin(why,invite){$('#signin').classList.add('show');document.body.classList.add('out');$('#sync').textContent='Signed out';
   if(why){$('#sWhy').textContent=why;$('#sWhy').hidden=false}
   if(invite&&/^[A-Za-z0-9-]+$/.test(invite)){$('#sInvite').href='https://github.com/orgs/'+invite+'/invitation';$('#sInvite').hidden=false;
@@ -665,7 +694,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#lb').classList.
 // Work board: a separate data source (local helper, work GitHub account); switching to or from it reloads the board
 async function setBoard(b){const src=(b==='work')!==(board==='work');board=b;try{localStorage.setItem('tasks.board',b)}catch(x){}
   if(!src)return render();
-  gen++;sha=null;etag=null;oldSha.clear();server=boardData={tasks:{},notes:{}};tasks=[];notes=[];openId=null;render();
+  gen++;resetStores();server=boardData={tasks:{},notes:{}};tasks=[];notes=[];openId=null;render();
   try{await pull(true)}catch(e){if(e.code!=='auth')toast(b==='work'?'Work board unavailable':"Can't reach GitHub right now")}}
 async function probeWork(){if(PREVIEW)return;let ok=false;
   try{const r=await fetch(CFG.local+'/health',{cache:'no-store',signal:AbortSignal.timeout(1500)});ok=r.ok&&(await r.json()).online===true}catch(e){}
