@@ -71,6 +71,11 @@ textarea:focus,input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 15%
 .chip.gemini{background:color-mix(in srgb,#1a73e8 16%,transparent);color:var(--gem)}
 .qlist .who.gem{color:var(--gem)}
 .chip.p1{background:color-mix(in srgb,var(--block) 16%,transparent);color:var(--block)}
+.chip.area{background:var(--ink);color:Canvas}
+.fy h3{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:14px 4px 8px}
+.fy .mine{font-size:13px;color:var(--ink2);margin:2px 4px 6px}
+.fy .more{display:flex;justify-content:space-between;width:100%;padding:13px 16px;margin:8px 0;border:0;border-radius:16px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.fy .more span{color:var(--ink2);font-size:13px}
 .chip.q{background:color-mix(in srgb,var(--wait) 16%,transparent);color:color-mix(in srgb,var(--wait) 70%,var(--ink))}
 .empty{padding:14px 16px 16px;color:var(--ink3);font-size:15px}
 .bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(608px,calc(100% - 24px));display:flex;gap:6px;padding:4px;border-radius:24px;z-index:5;background:light-dark(rgba(255,255,255,.6),rgba(40,40,44,.6))}
@@ -215,7 +220,7 @@ a.chip{text-decoration:none}
   <section class="card glass signin" id="signin"><p class="why" id="sWhy" hidden></p><p id="sMsg">Sign in with GitHub to open your board.</p><div class="acts"><a class="btn lq" id="sInvite" hidden target="_blank" rel="noopener">Open my invite on GitHub</a><button class="btn lq" id="login">Sign in with GitHub</button></div></section>
   <div class="seg glass" id="seg"><button class="lq on" data-b="personal">Personal</button><button class="lq" data-b="hachi">Hachi</button><button class="lq" data-b="work" hidden>Work</button></div>
 
-  <div class="seg glass mini" id="view" hidden><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button><button class="lq" data-vw="steering">Steering</button></div>
+  <div class="seg glass mini" id="view" hidden><button class="lq" data-vw="foryou" hidden>For you</button><button class="lq on" data-vw="list">List</button><button class="lq" data-vw="projects">Projects</button><button class="lq" data-vw="steering">Steering</button></div>
   <div id="asks"></div>
   <div id="projects"></div>
   <section class="card glass" id="queue">
@@ -274,7 +279,8 @@ const now=()=>new Date().toISOString();
 const ago=iso=>{const s=(Date.now()-Date.parse(iso))/1000;if(!(s>=0))return'';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 let db=null,tasks=[],notes=[],board='personal',openId=null,collapsed={done:true};
 let view='list';
-try{board=localStorage.getItem('tasks.board')||'personal';view=localStorage.getItem('tasks.view')||'list'}catch(e){}
+let views={};   // view per board; Hachi opens on For you once it lists people (D6)
+try{board=localStorage.getItem('tasks.board')||'personal';view=localStorage.getItem('tasks.view')||'list';views=JSON.parse(localStorage.getItem('tasks.views')||'{}')||{}}catch(e){}
 let wantWork=board==='work',workOn=false,gen=0;if(wantWork)board='personal';   // Work opens only once its helper answers
 
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)}
@@ -314,12 +320,16 @@ function render(){
   $('#qlist').innerHTML=[...pending,...replies].map(line).join('');setTimeout(()=>loadImgs(),0);
   // projects view (only on boards that have project cards)
   // Steering: questions parked with the flag, from every board, until decided together or returned
-  const hasProj=tasks.some(t=>ofBoard(t)&&t.kind==='project');
-  $('#view').hidden=!hasProj&&!steer.length;
-  const vw=view==='steering'&&(hasProj||steer.length)?'steering':hasProj&&view==='projects'?'projects':'list',pv=vw!=='list';
-  document.querySelectorAll('#view button').forEach(b=>{b.hidden=b.dataset.vw==='projects'&&!hasProj;b.classList.toggle('on',b.dataset.vw===vw);b.setAttribute('aria-pressed',b.dataset.vw===vw);
-    if(b.dataset.vw==='steering')b.innerHTML='Steering'+(steer.length?` <span class="badge">${steer.length}</span>`:'')});
-  $('#projects').innerHTML=vw==='projects'?projects():vw==='steering'?steering(steer,BN):'';$('#groups').hidden=pv;$('#asks').hidden=vw==='steering';
+  const hasProj=tasks.some(t=>ofBoard(t)&&t.kind==='project'),hasFy=board==='hachi'&&Object.keys(people()).length>0;
+  $('#view').hidden=!hasProj&&!steer.length&&!hasFy;
+  const want=views[board]||(hasFy?'foryou':view);
+  const vw=want==='foryou'&&hasFy?'foryou':want==='steering'&&(hasProj||steer.length)?'steering':hasProj&&want==='projects'?'projects':'list',pv=vw!=='list';
+  document.querySelectorAll('#view button').forEach(b=>{b.hidden=b.dataset.vw==='projects'&&!hasProj||b.dataset.vw==='foryou'&&!hasFy;b.classList.toggle('on',b.dataset.vw===vw);b.setAttribute('aria-pressed',b.dataset.vw===vw);
+    if(b.dataset.vw==='steering')b.innerHTML='Steering'+(steer.length?` <span class="badge">${steer.length}</span>`:'');
+    if(b.dataset.vw==='foryou'){const n=hasFy?tasks.filter(t=>open(t)&&!t.steering&&ofBoard(t)&&forMe(t)).length:0;b.innerHTML='For you'+(n?` <span class="badge">${n}</span>`:'')}
+    if(b.dataset.vw==='list')b.textContent=hasFy?'Board':'List'});
+  $('#projects').innerHTML=vw==='projects'?projects():vw==='steering'?steering(steer,BN):vw==='foryou'?forYou(open):'';$('#groups').hidden=pv;$('#asks').hidden=vw==='steering'||vw==='foryou';
+  if(vw==='foryou')setTimeout(()=>loadImgs(),0);
   if(pv)return;
   // groups
   const list=tasks.filter(ofBoard);
@@ -462,6 +472,27 @@ function askBlock(t,withTitle){
   ${a.plain?'':`<div class="other"><button class="btn ghost lq att" data-attach="other:${esc(t.id)}" aria-label="Answer with an image">＋</button><input data-other="${esc(t.id)}" placeholder="Other answer…" enterkeyhint="send"><button class="btn ghost lq" data-othersend="${esc(t.id)}">Send</button></div>`}${a.multi?`<button class="btn lq sub" data-submit="${esc(t.id)}" ${sel.length?'':'disabled'}>Submit${sel.length?' ('+sel.length+')':''}</button>`:''}`}
 function flagBtn(t){if(t.status==='someday'||!canAnswer(t))return'';const on=!!t.steering;
   return`<button class="flag ${on?'on':''}" data-flag="${esc(t.id)}" aria-pressed="${on}" aria-label="${on?'Unflag':'Flag for Steering'}" title="${on?'Unflag':'Flag for Steering'}">⚑</button>`}
+// ---- For you (Flow v2 M6.5, D6): questions asked for you, then open tasks in your areas, then the rest -----
+// area of a card = task.role, else ask.role; the owner's questions are those with no `for` (projects/dev-flow-trial/M6.5-PREP.md)
+const people=()=>(boardData&&boardData.meta&&boardData.meta.people)||{};
+const list_=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):typeof v==='string'&&v?[v]:[];
+const areaOf=t=>{const r=list_(t.role);return r.length?r:list_(t.ask&&t.ask.role)};
+const myAreas=()=>list_((people()[ME||OWNER]||{}).areas);
+const forMe=t=>{const f=forOf(t);return f.length?f.includes(ME||OWNER):isOwner()};
+const AREA={ui:'UI',ux:'UX'},areaName=a=>AREA[a]||a.charAt(0).toUpperCase()+a.slice(1);
+const areaChips=t=>areaOf(t).map(a=>`<span class="chip area">${esc(areaName(a))}</span>`).join('');
+function forYou(open){
+  const mine=myAreas(),on=tasks.filter(t=>ofBoard(t)&&t.kind!=='project'&&!t.steering);
+  const qs=on.filter(t=>open(t)&&forMe(t)).sort((a,b)=>(a.pri||2)-(b.pri||2));
+  const others=on.filter(t=>open(t)&&!forMe(t)),wait={};others.forEach(t=>{const k=waitingOn(t);wait[k]=(wait[k]||0)+1});
+  const live=t=>['todo','doing','waiting'].includes(t.status||'todo')&&!open(t);
+  const ts=on.filter(t=>live(t)&&areaOf(t).some(a=>mine.includes(a))).sort((a,b)=>(a.updatedAt<b.updatedAt?1:-1));
+  const rest=on.filter(t=>live(t)&&!ts.includes(t)).length;
+  return `<div class="fy">${mine.length?`<div class="mine">Your areas: <b>${esc(mine.map(areaName).join(', '))}</b>${isOwner()?' · you can answer anything':''}</div>`:''}
+<h3>Questions for you · ${qs.length}</h3>${qs.length?qs.map(t=>`<section class="ask glass">${flagBtn(t)}${askBlock(t,true)}</section>`).join(''):'<section class="group glass"><div class="empty">Nothing waiting on you.</div></section>'}
+<h3>Tasks in your areas · ${ts.length}</h3><section class="group glass">${ts.length?ts.map(t=>row(t).replace('<div class="tx">',`<div class="tx"><div class="chips">${areaChips(t)}</div>`)).join(''):'<div class="empty">No open tasks in your areas.</div>'}</section>
+${Object.entries(wait).map(([k,n])=>`<button class="more glass" data-vw="list">Waiting on ${esc(k)}<span>${n} question${n>1?'s':''} ›</span></button>`).join('')}
+<button class="more glass" data-vw="list">Everything else on the board<span>${rest} card${rest===1?'':'s'} ›</span></button></div>`}
 function steering(list,BN){
   if(!list.length)return'<section class="group glass"><div class="empty">Nothing parked.</div></section>';
   return list.sort((a,b)=>(a.steering<b.steering?-1:1)).map(t=>`<section class="ask glass steer">${flagBtn(t)}<div class="from">${esc(BN[t.board||'personal']||t.board)}<em>Decide together</em></div>${askBlock(t,true)}<div class="acts"><button class="btn ghost lq" data-ret="${esc(t.id)}">Return to owner</button></div></section>`).join('')}
@@ -628,7 +659,7 @@ function closeSheet(){
 document.addEventListener('click',e=>{
   if(e.target.closest('a.chip'))return;
   const b=e.target.closest('button,[data-g],[data-pg],.row,.prow,#back');if(!b)return;
-  if(b.dataset.vw){view=b.dataset.vw;try{localStorage.setItem('tasks.view',view)}catch(x){}return render()}
+  if(b.dataset.vw){view=views[board]=b.dataset.vw;try{localStorage.setItem('tasks.view',view);localStorage.setItem('tasks.views',JSON.stringify(views))}catch(x){}window.scrollTo(0,0);return render()}
   if(b.dataset.res){e.stopPropagation();return openResult(b.dataset.res)}
   if(b.id==='rsX')return closeResult();
   if(b.id==='rsSend'){const v=$('#rsIn').value.trim();if(v&&resId){$('#rsIn').value='';addNote(v,resId,null,{feedback:true});toast('Feedback sent')}return}

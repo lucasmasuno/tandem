@@ -12,6 +12,8 @@ export default {
     ['Only the Hachi tab, Hachi cards showing', async p => {
       expect(!(await p.isVisible('#seg button[data-b="personal"]')), 'Personal tab shows');
       expect(await p.$eval('#seg button[data-b="hachi"]', b => b.classList.contains('on')), 'Hachi tab not selected');
+      expect(await p.isVisible('#view [data-vw=foryou].on'), 'Hachi did not open on For you');   // the board lists people (M6.6)
+      await p.click('#view [data-vw=list]'); await p.waitForTimeout(300);
       expect(await p.isVisible('.row[data-id="t-todo1"]'), 'Hachi task missing');
       expect(/Synced/.test(await p.innerText('#sync')), 'sync line: ' + await p.innerText('#sync'));
     }],
